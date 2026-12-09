@@ -13,6 +13,9 @@ use App\Http\Controllers\SupplierPortalController;
 use App\Http\Controllers\CustomerPortalController;
 use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\GrnController;
+use App\Http\Controllers\StockController;
+use App\Http\Controllers\StockBatchController;
+use App\Http\Controllers\StockTransactionController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -98,6 +101,19 @@ Route::middleware(['auth', 'role:Admin'])->group(function () {
     Route::put    ('/grns/{id}',               [GrnController::class, 'update']    )->name('grns.update');
     Route::post   ('/grns/{id}/complete',      [GrnController::class, 'complete']  )->name('grns.complete');
     Route::delete ('/grns/{id}',               [GrnController::class, 'destroy']   )->name('grns.destroy');
+
+    // Stock & Inventory
+    Route::get    ('/stock',                   [StockController::class, 'index']               )->name('stock.index');
+    Route::post   ('/stock/data',              [StockController::class, 'getData']             )->name('stock.data');
+    Route::get    ('/stock/item/{itemId}',     [StockController::class, 'showItem']            )->name('stock.item.show');
+    Route::post   ('/stock/adjust',            [StockController::class, 'adjust']              )->name('stock.adjust');
+    Route::post   ('/stock/transfer',          [StockController::class, 'transfer']            )->name('stock.transfer');
+    Route::get    ('/stock/batches',           [StockBatchController::class, 'index']          )->name('stock.batches.index');
+    Route::post   ('/stock/batches/data',      [StockBatchController::class, 'getData']        )->name('stock.batches.data');
+    Route::get    ('/stock/batches/{id}',      [StockBatchController::class, 'show']           )->name('stock.batches.show');
+    Route::get    ('/stock/transactions',      [StockTransactionController::class, 'index']    )->name('stock.transactions.index');
+    Route::post   ('/stock/transactions/data', [StockTransactionController::class, 'getData']  )->name('stock.transactions.data');
+
     // Users
     Route::get    ('/master/users',                  [UserController::class, 'index']        )->name('master.users.index');
     Route::get    ('/master/users/create',           [UserController::class, 'create']       )->name('master.users.create');

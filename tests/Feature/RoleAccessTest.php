@@ -30,6 +30,9 @@ class RoleAccessTest extends TestCase
         '/grns/1',
         '/grns/1/edit',
         '/grns/po/1/items',
+        '/stock',
+        '/stock/batches',
+        '/stock/transactions',
     ];
 
     protected function setUp(): void
@@ -108,6 +111,24 @@ class RoleAccessTest extends TestCase
     public function grn_pages_enforce_access_control(): void
     {
         $urls = ['/grns', '/grns/create'];
+
+        foreach ($urls as $url) {
+            $this->get($url)->assertRedirect('/login');
+        }
+
+        foreach (['Supplier', 'Customer'] as $role) {
+            $user = User::factory()->create(['is_active' => true]);
+            $user->assignRole($role);
+            foreach ($urls as $url) {
+                $this->actingAs($user)->get($url)->assertStatus(403);
+            }
+        }
+    }
+
+    /** @test */
+    public function stock_pages_enforce_access_control(): void
+    {
+        $urls = ['/stock', '/stock/batches', '/stock/transactions'];
 
         foreach ($urls as $url) {
             $this->get($url)->assertRedirect('/login');

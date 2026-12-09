@@ -30,25 +30,28 @@
     </div>
 </div>
 
-{{-- Inventory & PO: empty state --}}
+{{-- Inventory & PO --}}
 <h6 class="font-weight-bold text-muted text-uppercase mb-2" style="font-size: 11px; letter-spacing: .08em;">Inventory & Purchase Orders</h6>
 <div class="row mb-4">
     <div class="col-xl-3 col-md-6 mb-3">
-        <x-stat-card title="Stock on Hand" value="" icon="fas fa-cubes" color="info" :empty="true" />
+        <a href="{{ route('stock.index') }}" class="text-decoration-none">
+            <x-stat-card title="Stock Valuation (Rs.)" :value="number_format($stats['stock_valuation'], 2)" icon="fas fa-cubes" color="info" />
+        </a>
     </div>
     <div class="col-xl-3 col-md-6 mb-3">
-        <x-stat-card title="Open Purchase Orders" value="" icon="fas fa-file-invoice" color="warning" :empty="true" />
+        <a href="{{ route('purchase-orders.index') }}" class="text-decoration-none">
+            <x-stat-card title="Open Purchase Orders" :value="$stats['open_pos']" icon="fas fa-file-invoice" color="warning" />
+        </a>
     </div>
     <div class="col-xl-3 col-md-6 mb-3">
-        <x-stat-card title="Pending GRNs" value="" icon="fas fa-dolly" color="primary" :empty="true" />
+        <a href="{{ route('grns.index') }}" class="text-decoration-none">
+            <x-stat-card title="Pending Draft GRNs" :value="$stats['pending_grns']" icon="fas fa-dolly" color="primary" />
+        </a>
     </div>
     <div class="col-xl-3 col-md-6 mb-3">
-        <x-stat-card title="Low Stock Alerts" value="" icon="fas fa-exclamation-triangle" color="danger" :empty="true" />
+        <a href="{{ route('stock.index') }}" class="text-decoration-none">
+            <x-stat-card title="Low Stock Alerts" :value="$stats['low_stock']" icon="fas fa-exclamation-triangle" color="danger" />
+        </a>
     </div>
-</div>
-
-<div class="alert alert-info py-2 px-3 small border-0" style="background: #e8f5e9; color: #2e7d32;">
-    <i class="fas fa-info-circle mr-1"></i>
-    Inventory and Purchase Order screens are coming in the next phase. The schema is already in place.
 </div>
 @endsection

@@ -9,6 +9,9 @@
         ['label' => 'Storage Locations',    'icon' => 'fas fa-warehouse',           'url' => route('master.storage-locations.index'),'active' => request()->routeIs('master.storage-locations.*')],
         ['label' => 'Purchase Orders',      'icon' => 'fas fa-file-invoice-dollar', 'url' => route('purchase-orders.index'),         'active' => request()->routeIs('purchase-orders.*')],
         ['label' => 'Goods Received (GRN)', 'icon' => 'fas fa-truck-loading',       'url' => route('grns.index'),                    'active' => request()->routeIs('grns.*')],
+        ['label' => 'Current Stock',        'icon' => 'fas fa-boxes',               'url' => route('stock.index'),                   'active' => request()->routeIs('stock.index') || request()->routeIs('stock.item.*')],
+        ['label' => 'Stock Batches',        'icon' => 'fas fa-layer-group',         'url' => route('stock.batches.index'),           'active' => request()->routeIs('stock.batches.*')],
+        ['label' => 'Stock Ledger',         'icon' => 'fas fa-history',             'url' => route('stock.transactions.index'),      'active' => request()->routeIs('stock.transactions.*')],
         ['label' => 'Users',                'icon' => 'fas fa-users-cog',           'url' => route('master.users.index'),            'active' => request()->routeIs('master.users.*')],
     ];
 @endphp
