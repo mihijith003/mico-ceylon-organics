@@ -1,0 +1,108 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\UomController;
+use App\Http\Controllers\StorageLocationController;
+use App\Http\Controllers\ItemCategoryController;
+use App\Http\Controllers\ItemController;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\SupplierPortalController;
+use App\Http\Controllers\CustomerPortalController;
+use App\Http\Controllers\PurchaseOrderController;
+
+Route::get('/', function () {
+    return redirect()->route('login');
+});
+
+// ── Admin ──────────────────────────────────────────────────────────────────
+Route::middleware(['auth', 'role:Admin'])->group(function () {
+
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('master.dashboard');
+
+    // Suppliers
+    Route::get    ('/master/suppliers',                  [SupplierController::class, 'index']       )->name('master.suppliers.index');
+    Route::post   ('/master/suppliers/data',             [SupplierController::class, 'getData']     )->name('master.suppliers.data');
+    Route::post   ('/master/suppliers',                  [SupplierController::class, 'store']       )->name('master.suppliers.store');
+    Route::get    ('/master/suppliers/{id}',             [SupplierController::class, 'show']        )->name('master.suppliers.show');
+    Route::put    ('/master/suppliers/{id}',             [SupplierController::class, 'update']      )->name('master.suppliers.update');
+    Route::post   ('/master/suppliers/{id}/toggle',      [SupplierController::class, 'toggleStatus'])->name('master.suppliers.toggle');
+    Route::get    ('/master/suppliers/{id}/edit-data',   [SupplierController::class, 'editData']    )->name('master.suppliers.edit-data');
+
+    // Customers
+    Route::get    ('/master/customers',                  [CustomerController::class, 'index']       )->name('master.customers.index');
+    Route::post   ('/master/customers/data',             [CustomerController::class, 'getData']     )->name('master.customers.data');
+    Route::post   ('/master/customers',                  [CustomerController::class, 'store']       )->name('master.customers.store');
+    Route::get    ('/master/customers/{id}',             [CustomerController::class, 'show']        )->name('master.customers.show');
+    Route::put    ('/master/customers/{id}',             [CustomerController::class, 'update']      )->name('master.customers.update');
+    Route::post   ('/master/customers/{id}/toggle',      [CustomerController::class, 'toggleStatus'])->name('master.customers.toggle');
+    Route::get    ('/master/customers/{id}/edit-data',   [CustomerController::class, 'editData']    )->name('master.customers.edit-data');
+
+    // Units of Measure
+    Route::get    ('/master/uoms',                       [UomController::class, 'index']            )->name('master.uoms.index');
+    Route::post   ('/master/uoms/data',                  [UomController::class, 'getData']          )->name('master.uoms.data');
+    Route::post   ('/master/uoms',                       [UomController::class, 'store']            )->name('master.uoms.store');
+    Route::put    ('/master/uoms/{id}',                  [UomController::class, 'update']           )->name('master.uoms.update');
+    Route::post   ('/master/uoms/{id}/toggle',           [UomController::class, 'toggleStatus']     )->name('master.uoms.toggle');
+    Route::get    ('/master/uoms/{id}/edit-data',        [UomController::class, 'editData']         )->name('master.uoms.edit-data');
+
+    // Storage Locations
+    Route::get    ('/master/storage-locations',                  [StorageLocationController::class, 'index']        )->name('master.storage-locations.index');
+    Route::post   ('/master/storage-locations/data',             [StorageLocationController::class, 'getData']      )->name('master.storage-locations.data');
+    Route::post   ('/master/storage-locations',                  [StorageLocationController::class, 'store']        )->name('master.storage-locations.store');
+    Route::put    ('/master/storage-locations/{id}',             [StorageLocationController::class, 'update']       )->name('master.storage-locations.update');
+    Route::post   ('/master/storage-locations/{id}/toggle',      [StorageLocationController::class, 'toggleStatus'] )->name('master.storage-locations.toggle');
+    Route::get    ('/master/storage-locations/{id}/edit-data',   [StorageLocationController::class, 'editData']     )->name('master.storage-locations.edit-data');
+
+    // Item Categories
+    Route::get    ('/master/item-categories',                  [ItemCategoryController::class, 'index']        )->name('master.item-categories.index');
+    Route::post   ('/master/item-categories/data',             [ItemCategoryController::class, 'getData']      )->name('master.item-categories.data');
+    Route::post   ('/master/item-categories',                  [ItemCategoryController::class, 'store']        )->name('master.item-categories.store');
+    Route::put    ('/master/item-categories/{id}',             [ItemCategoryController::class, 'update']       )->name('master.item-categories.update');
+    Route::post   ('/master/item-categories/{id}/toggle',      [ItemCategoryController::class, 'toggleStatus'] )->name('master.item-categories.toggle');
+    Route::get    ('/master/item-categories/{id}/edit-data',   [ItemCategoryController::class, 'editData']     )->name('master.item-categories.edit-data');
+
+    // Items (full pages)
+    Route::get    ('/master/items',                  [ItemController::class, 'index']        )->name('master.items.index');
+    Route::post   ('/master/items/data',             [ItemController::class, 'getData']      )->name('master.items.data');
+    Route::get    ('/master/items/create',           [ItemController::class, 'create']       )->name('master.items.create');
+    Route::post   ('/master/items',                  [ItemController::class, 'store']        )->name('master.items.store');
+    Route::get    ('/master/items/{id}',             [ItemController::class, 'show']         )->name('master.items.show');
+    Route::get    ('/master/items/{id}/edit',        [ItemController::class, 'edit']         )->name('master.items.edit');
+    Route::put    ('/master/items/{id}',             [ItemController::class, 'update']       )->name('master.items.update');
+    Route::post   ('/master/items/{id}/toggle',      [ItemController::class, 'toggleStatus'] )->name('master.items.toggle');
+
+    // Purchase Orders
+    Route::get    ('/purchase-orders',                                  [PurchaseOrderController::class, 'index']          )->name('purchase-orders.index');
+    Route::post   ('/purchase-orders/data',                             [PurchaseOrderController::class, 'getData']        )->name('purchase-orders.data');
+    Route::get    ('/purchase-orders/create',                           [PurchaseOrderController::class, 'create']         )->name('purchase-orders.create');
+    Route::post   ('/purchase-orders',                                  [PurchaseOrderController::class, 'store']          )->name('purchase-orders.store');
+    Route::get    ('/purchase-orders/supplier/{supplierId}/items',      [PurchaseOrderController::class, 'getSupplierItems'])->name('purchase-orders.supplier-items');
+    Route::get    ('/purchase-orders/{id}',                             [PurchaseOrderController::class, 'show']           )->name('purchase-orders.show');
+    Route::get    ('/purchase-orders/{id}/edit',                        [PurchaseOrderController::class, 'edit']           )->name('purchase-orders.edit');
+    Route::put    ('/purchase-orders/{id}',                             [PurchaseOrderController::class, 'update']         )->name('purchase-orders.update');
+    Route::post   ('/purchase-orders/{id}/issue',                       [PurchaseOrderController::class, 'issue']          )->name('purchase-orders.issue');
+    Route::post   ('/purchase-orders/{id}/cancel',                      [PurchaseOrderController::class, 'cancel']         )->name('purchase-orders.cancel');
+
+    // Users
+    Route::get    ('/master/users',                  [UserController::class, 'index']        )->name('master.users.index');
+    Route::get    ('/master/users/create',           [UserController::class, 'create']       )->name('master.users.create');
+    Route::post   ('/master/users',                  [UserController::class, 'store']        )->name('master.users.store');
+    Route::get    ('/master/users/{id}/edit',        [UserController::class, 'edit']         )->name('master.users.edit');
+    Route::put    ('/master/users/{id}',             [UserController::class, 'update']       )->name('master.users.update');
+    Route::post   ('/master/users/{id}/toggle',      [UserController::class, 'toggleStatus'] )->name('master.users.toggle');
+});
+
+// ── Supplier portal ────────────────────────────────────────────────────────
+Route::middleware(['auth', 'role:Supplier'])->group(function () {
+    Route::get('/supplier/dashboard', [SupplierPortalController::class, 'index'])->name('supplier.dashboard');
+});
+
+// ── Customer portal ────────────────────────────────────────────────────────
+Route::middleware(['auth', 'role:Customer'])->group(function () {
+    Route::get('/customer/dashboard', [CustomerPortalController::class, 'index'])->name('customer.dashboard');
+});
+
+require __DIR__ . '/auth.php';
