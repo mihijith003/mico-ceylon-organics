@@ -25,4 +25,19 @@ class StorageLocation extends Model
             ->useLogName('storage_locations')
             ->setDescriptionForEvent(fn(string $e) => "Storage location '{$this->name}' has been {$e}");
     }
+
+    public function grns()
+    {
+        return $this->hasMany(Grn::class);
+    }
+
+    public function stockBatches()
+    {
+        return $this->hasMany(StockBatch::class);
+    }
+
+    public function stockTransactions()
+    {
+        return $this->hasMany(StockTransaction::class);
+    }
 }

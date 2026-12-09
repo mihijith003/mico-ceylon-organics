@@ -25,6 +25,11 @@ class RoleAccessTest extends TestCase
         '/purchase-orders/1',
         '/purchase-orders/1/edit',
         '/purchase-orders/supplier/1/items',
+        '/grns',
+        '/grns/create',
+        '/grns/1',
+        '/grns/1/edit',
+        '/grns/po/1/items',
     ];
 
     protected function setUp(): void
@@ -85,6 +90,24 @@ class RoleAccessTest extends TestCase
     public function purchase_order_pages_enforce_access_control(): void
     {
         $urls = ['/purchase-orders', '/purchase-orders/create'];
+
+        foreach ($urls as $url) {
+            $this->get($url)->assertRedirect('/login');
+        }
+
+        foreach (['Supplier', 'Customer'] as $role) {
+            $user = User::factory()->create(['is_active' => true]);
+            $user->assignRole($role);
+            foreach ($urls as $url) {
+                $this->actingAs($user)->get($url)->assertStatus(403);
+            }
+        }
+    }
+
+    /** @test */
+    public function grn_pages_enforce_access_control(): void
+    {
+        $urls = ['/grns', '/grns/create'];
 
         foreach ($urls as $url) {
             $this->get($url)->assertRedirect('/login');

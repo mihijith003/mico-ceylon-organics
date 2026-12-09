@@ -12,12 +12,13 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\SupplierPortalController;
 use App\Http\Controllers\CustomerPortalController;
 use App\Http\Controllers\PurchaseOrderController;
+use App\Http\Controllers\GrnController;
 
 Route::get('/', function () {
     return redirect()->route('login');
 });
 
-// ── Admin ──────────────────────────────────────────────────────────────────
+// -- Admin --
 Route::middleware(['auth', 'role:Admin'])->group(function () {
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('master.dashboard');
@@ -86,6 +87,17 @@ Route::middleware(['auth', 'role:Admin'])->group(function () {
     Route::post   ('/purchase-orders/{id}/issue',                       [PurchaseOrderController::class, 'issue']          )->name('purchase-orders.issue');
     Route::post   ('/purchase-orders/{id}/cancel',                      [PurchaseOrderController::class, 'cancel']         )->name('purchase-orders.cancel');
 
+    // Goods Received Notes
+    Route::get    ('/grns',                    [GrnController::class, 'index']     )->name('grns.index');
+    Route::post   ('/grns/data',               [GrnController::class, 'getData']   )->name('grns.data');
+    Route::get    ('/grns/create',             [GrnController::class, 'create']    )->name('grns.create');
+    Route::post   ('/grns',                    [GrnController::class, 'store']     )->name('grns.store');
+    Route::get    ('/grns/po/{poId}/items',    [GrnController::class, 'getPoItems'])->name('grns.po-items');
+    Route::get    ('/grns/{id}',               [GrnController::class, 'show']      )->name('grns.show');
+    Route::get    ('/grns/{id}/edit',          [GrnController::class, 'edit']      )->name('grns.edit');
+    Route::put    ('/grns/{id}',               [GrnController::class, 'update']    )->name('grns.update');
+    Route::post   ('/grns/{id}/complete',      [GrnController::class, 'complete']  )->name('grns.complete');
+    Route::delete ('/grns/{id}',               [GrnController::class, 'destroy']   )->name('grns.destroy');
     // Users
     Route::get    ('/master/users',                  [UserController::class, 'index']        )->name('master.users.index');
     Route::get    ('/master/users/create',           [UserController::class, 'create']       )->name('master.users.create');
@@ -95,12 +107,12 @@ Route::middleware(['auth', 'role:Admin'])->group(function () {
     Route::post   ('/master/users/{id}/toggle',      [UserController::class, 'toggleStatus'] )->name('master.users.toggle');
 });
 
-// ── Supplier portal ────────────────────────────────────────────────────────
+// -- Supplier portal --
 Route::middleware(['auth', 'role:Supplier'])->group(function () {
     Route::get('/supplier/dashboard', [SupplierPortalController::class, 'index'])->name('supplier.dashboard');
 });
 
-// ── Customer portal ────────────────────────────────────────────────────────
+// -- Customer portal --
 Route::middleware(['auth', 'role:Customer'])->group(function () {
     Route::get('/customer/dashboard', [CustomerPortalController::class, 'index'])->name('customer.dashboard');
 });

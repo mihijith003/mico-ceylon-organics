@@ -8,6 +8,9 @@
         <small class="text-muted">Created {{ $po->created_at->format('Y-m-d H:i') }} by {{ $po->creator->name ?? '—' }}</small>
     </div>
     <div>
+        @if(in_array($po->status, ['issued', 'partially_received']))
+            <a href="{{ route('grns.create', ['po_id' => $po->id]) }}" class="btn btn-sm mr-1 text-white" style="background:#1AC6D9;"><i class="fas fa-truck-loading mr-1"></i> Receive Goods (Create GRN)</a>
+        @endif
         @if($po->isEditable())
             <a href="{{ route('purchase-orders.edit', $po->id) }}" class="btn btn-info btn-sm mr-1"><i class="fas fa-edit mr-1"></i> Edit</a>
         @endif
@@ -67,6 +70,24 @@
             </div>
         </div>
 
+        @if($po->grns->count())
+        <div class="card shadow-sm border-0 mb-3">
+            <div class="card-header py-2 bg-transparent border-bottom"><h6 class="mb-0 font-weight-bold">Goods Received Notes ({{ $po->grns->count() }})</h6></div>
+            <div class="card-body p-0">
+                <table class="table table-sm table-hover mb-0" style="font-size:.85rem;">
+                    <tbody>
+                        @foreach($po->grns->sortByDesc('id') as $g)
+                        <tr>
+                            <td><a href="{{ route('grns.show', $g->id) }}" class="font-weight-bold">{{ $g->grn_number }}</a></td>
+                            <td>{{ $g->received_date->format('Y-m-d') }}</td>
+                            <td class="text-right">{!! $g->status_badge !!}</td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        @endif
         <div class="card shadow-sm border-0 mb-3">
             <div class="card-header py-2 bg-transparent border-bottom"><h6 class="mb-0 font-weight-bold">Recent Activity</h6></div>
             <div class="card-body p-0">

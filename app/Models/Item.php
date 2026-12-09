@@ -56,6 +56,16 @@ class Item extends Model
         return $this->hasMany(PurchaseOrderItem::class);
     }
 
+    public function stockBatches()
+    {
+        return $this->hasMany(StockBatch::class);
+    }
+
+    public function stockTransactions()
+    {
+        return $this->hasMany(StockTransaction::class);
+    }
+
     public function suppliers()
     {
         return $this->belongsToMany(Supplier::class, 'supplier_items')
@@ -63,4 +73,3 @@ class Item extends Model
             ->withTimestamps();
     }
 }
-
