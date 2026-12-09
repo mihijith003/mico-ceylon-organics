@@ -2,8 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\GrnItem;
+use App\Models\StockBatch;
 use App\Models\Uom;
-use App\Services\CodeGenerator;
 use App\Http\Requests\StoreUomRequest;
 use App\Http\Requests\UpdateUomRequest;
 use Illuminate\Http\Request;
@@ -27,8 +28,10 @@ class UomController extends Controller
 
         if ($request->filled('search.value')) {
             $search = $request->input('search.value');
-            $query->where('code', 'LIKE', "%{$search}%")
+            $query->where(function ($q) use ($search) {
+                $q->where('code', 'LIKE', "%{$search}%")
                   ->orWhere('name', 'LIKE', "%{$search}%");
+            });
         }
 
         $totalFiltered = $query->count();
@@ -69,7 +72,8 @@ class UomController extends Controller
     public function store(StoreUomRequest $request)
     {
         $uom = Uom::create($request->validated());
-        return response()->json(['success' => true, 'message' => 'Unit of measure added.', 'uom' => $uom]);
+
+        return response()->json(['success' => true, 'message' => 'UOM added.', 'uom' => $uom]);
     }
 
     public function editData($id)
@@ -80,7 +84,8 @@ class UomController extends Controller
     public function update(UpdateUomRequest $request, $id)
     {
         Uom::findOrFail($id)->update($request->validated());
-        return response()->json(['success' => true, 'message' => 'Unit of measure updated.']);
+
+        return response()->json(['success' => true, 'message' => 'UOM updated.']);
     }
 
     public function toggleStatus($id)
@@ -88,6 +93,14 @@ class UomController extends Controller
         $uom = Uom::findOrFail($id);
 
         if ($uom->status) {
+            $stock = StockBatch::where('uom_id', $uom->id)->count() + GrnItem::where('uom_id', $uom->id)->count();
+            if ($stock > 0) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Cannot deactivate: this UOM is used by {$stock} stock/GRN record(s).",
+                ], 422);
+            }
+
             $linked = $uom->items()->count();
             if ($linked > 0) {
                 return response()->json([

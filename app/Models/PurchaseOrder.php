@@ -60,6 +60,11 @@ class PurchaseOrder extends Model
         return $this->hasMany(PurchaseOrderItem::class);
     }
 
+    public function grns()
+    {
+        return $this->hasMany(Grn::class);
+    }
+
     public function scopeStatus($query, $status)
     {
         return $query->where('status', $status);

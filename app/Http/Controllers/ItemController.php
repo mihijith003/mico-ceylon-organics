@@ -135,6 +135,14 @@ class ItemController extends Controller
         $item = Item::findOrFail($id);
 
         if ($item->status) {
+            $stock = $item->stockBatches()->count() + $item->stockTransactions()->count();
+            if ($stock > 0) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Cannot deactivate: this item has {$stock} stock batch/transaction record(s).",
+                ], 422);
+            }
+
             $linked = $item->supplierItems()->count();
             if ($linked > 0) {
                 return response()->json([

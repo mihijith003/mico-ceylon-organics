@@ -29,25 +29,24 @@ class StorageLocationController extends Controller
             $search = $request->input('search.value');
             $query->where(function ($q) use ($search) {
                 $q->where('location_code', 'LIKE', "%{$search}%")
-                  ->orWhere('name', 'LIKE', "%{$search}%")
-                  ->orWhere('type', 'LIKE', "%{$search}%");
+                  ->orWhere('name', 'LIKE', "%{$search}%");
             });
         }
 
         $totalFiltered = $query->count();
         $start  = (int) $request->input('start', 0);
         $length = (int) $request->input('length', 10);
-        $locs   = $query->latest('id')->offset($start)->limit($length)->get();
+        $locations = $query->latest('id')->offset($start)->limit($length)->get();
 
         $typeLabels = [
-            'cold_room'       => '<span class="badge badge-info px-2 py-1"><i class="fas fa-snowflake mr-1"></i>Cold Room</span>',
-            'dry_store'       => '<span class="badge badge-warning text-dark px-2 py-1"><i class="fas fa-warehouse mr-1"></i>Dry Store</span>',
-            'finished_goods'  => '<span class="badge badge-success px-2 py-1"><i class="fas fa-box mr-1"></i>Finished Goods</span>',
+            'cold_room'      => '<span class="badge badge-info px-2 py-1">Cold Room</span>',
+            'dry_store'      => '<span class="badge badge-warning text-dark px-2 py-1">Dry Store</span>',
+            'finished_goods' => '<span class="badge badge-success px-2 py-1">Finished Goods</span>',
         ];
 
         $data = [];
         $i = $start + 1;
-        foreach ($locs as $l) {
+        foreach ($locations as $l) {
             $statusBadge = $l->status
                 ? '<span class="badge badge-success px-2 py-1">Active</span>'
                 : '<span class="badge badge-secondary px-2 py-1">Inactive</span>';
@@ -95,12 +94,24 @@ class StorageLocationController extends Controller
     public function update(UpdateStorageLocationRequest $request, $id)
     {
         StorageLocation::findOrFail($id)->update($request->validated());
+
         return response()->json(['success' => true, 'message' => 'Storage location updated.']);
     }
 
     public function toggleStatus($id)
     {
         $location = StorageLocation::findOrFail($id);
+
+        if ($location->status) {
+            $refs = $location->grns()->count() + $location->stockBatches()->count() + $location->stockTransactions()->count();
+            if ($refs > 0) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Cannot deactivate: this location is referenced by {$refs} GRN/stock record(s).",
+                ], 422);
+            }
+        }
+
         $location->update(['status' => !$location->status]);
         $label = $location->status ? 'activated' : 'deactivated';
         return response()->json(['success' => true, 'message' => "Storage location {$label}."]);

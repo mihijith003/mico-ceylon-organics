@@ -137,7 +137,7 @@ class PurchaseOrderController extends Controller
 
     public function show($id)
     {
-        $po = PurchaseOrder::with(['supplier', 'creator', 'items.item', 'items.uom'])->findOrFail($id);
+        $po = PurchaseOrder::with(['supplier', 'creator', 'items.item', 'items.uom', 'grns'])->findOrFail($id);
 
         $itemIds = $po->items->pluck('id');
         $activities = Activity::with('causer')
