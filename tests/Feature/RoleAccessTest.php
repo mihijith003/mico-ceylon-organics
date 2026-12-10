@@ -33,6 +33,9 @@ class RoleAccessTest extends TestCase
         '/stock',
         '/stock/batches',
         '/stock/transactions',
+        '/daily-batches',
+        '/production-orders',
+        '/production-orders/create',
     ];
 
     protected function setUp(): void
@@ -129,6 +132,24 @@ class RoleAccessTest extends TestCase
     public function stock_pages_enforce_access_control(): void
     {
         $urls = ['/stock', '/stock/batches', '/stock/transactions'];
+
+        foreach ($urls as $url) {
+            $this->get($url)->assertRedirect('/login');
+        }
+
+        foreach (['Supplier', 'Customer'] as $role) {
+            $user = User::factory()->create(['is_active' => true]);
+            $user->assignRole($role);
+            foreach ($urls as $url) {
+                $this->actingAs($user)->get($url)->assertStatus(403);
+            }
+        }
+    }
+
+    /** @test */
+    public function production_and_daily_batch_pages_enforce_access_control(): void
+    {
+        $urls = ['/daily-batches', '/production-orders', '/production-orders/create'];
 
         foreach ($urls as $url) {
             $this->get($url)->assertRedirect('/login');

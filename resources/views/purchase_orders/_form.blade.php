@@ -183,6 +183,9 @@ $(document).ready(function () {
         if (!supplierId) { catalog = { linked: [], others: [] }; if (done) done(); return; }
         $.getJSON(catalogUrl + supplierId + '/items', { include_others: 1 }, function (res) {
             catalog = res;
+            if (!catalog.linked.length && catalog.others.length) {
+                $('#showOthers').prop('checked', true);
+            }
             if (done) done();
         }).fail(function () { Swal.fire({ icon: 'error', title: 'Could not load supplier items' }); });
     }

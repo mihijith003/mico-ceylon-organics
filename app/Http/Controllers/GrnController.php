@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreGrnRequest;
 use App\Http\Requests\UpdateGrnRequest;
+use App\Models\DailyFruitBatch;
+use App\Models\DailyFruitBatchSource;
 use App\Models\Grn;
 use App\Models\GrnItem;
 use App\Models\PurchaseOrder;
@@ -347,7 +349,7 @@ class GrnController extends Controller
         }
         $poLines = PurchaseOrderItem::where('purchase_order_id', $po->id)->lockForUpdate()->get()->keyBy('id');
 
-        $lines = $grn->items()->get();
+        $lines = $grn->items()->with('item')->get();
         foreach ($lines as $line) {
             $poLine = $poLines->get($line->purchase_order_item_id);
             if (! $poLine) {
@@ -403,6 +405,10 @@ class GrnController extends Controller
             SupplierItem::where('supplier_id', $po->supplier_id)
                 ->where('item_id', $line->item_id)
                 ->update(['last_price' => $line->unit_cost]);
+
+            if ($line->item && $line->item->item_type === 'raw_fruit') {
+                $this->attachToDailyFruitBatch($grn, $po, $line, $batch, $accepted);
+            }
         }
 
         // 3. Recalculate PO status.
@@ -418,5 +424,69 @@ class GrnController extends Controller
         $grn->update(['status' => 'completed']);
 
         return $grn;
+    }
+
+    /**
+     * Group accepted raw fruit receipts by (item_id, received_date) into a DailyFruitBatch.
+     */
+    private function attachToDailyFruitBatch(Grn $grn, PurchaseOrder $po, GrnItem $line, StockBatch $batch, float $accepted): void
+    {
+        $intakeDate = $grn->received_date->format('Y-m-d');
+
+        $fruitBatch = DailyFruitBatch::where('item_id', $line->item_id)
+            ->whereDate('intake_date', $intakeDate)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $fruitBatch) {
+            $existingDays = DailyFruitBatch::distinct('intake_date')->count('intake_date');
+            $dayForDate   = DailyFruitBatch::whereDate('intake_date', $intakeDate)->exists();
+            $dayNum       = $dayForDate ? $existingDays : ($existingDays + 1);
+            $batchNum     = DailyFruitBatch::withTrashed()->count() + 1;
+
+            $fruitBatch = DailyFruitBatch::create([
+                'batch_code'         => CodeGenerator::next('FB', 4),
+                'batch_label'        => "Day {$dayNum} - Batch {$batchNum}",
+                'intake_date'        => $intakeDate,
+                'item_id'            => $line->item_id,
+                'uom_id'             => $line->uom_id,
+                'total_received_qty' => 0,
+                'qty_remaining'      => 0,
+                'total_raw_cost'     => 0,
+                'weighted_unit_cost' => 0,
+                'status'             => 'open',
+                'created_by'         => auth()->id() ?? $grn->received_by,
+            ]);
+        }
+
+        $lineCost = round($accepted * (float) $line->unit_cost, 2);
+
+        DailyFruitBatchSource::create([
+            'daily_fruit_batch_id' => $fruitBatch->id,
+            'stock_batch_id'       => $batch->id,
+            'grn_id'               => $grn->id,
+            'supplier_id'          => $po->supplier_id,
+            'allocated_qty'        => $accepted,
+            'unit_cost'            => $line->unit_cost,
+            'line_cost'            => $lineCost,
+        ]);
+
+        $totalReceived = round((float) $fruitBatch->sources()->sum('allocated_qty'), 3);
+        $totalRawCost  = round((float) $fruitBatch->sources()->sum('line_cost'), 2);
+        $newRemaining  = round((float) $fruitBatch->qty_remaining + $accepted, 3);
+        $weightedCost  = $totalReceived > 0 ? round($totalRawCost / $totalReceived, 4) : 0;
+
+        $newStatus = $fruitBatch->status;
+        if ($newStatus === 'exhausted' && $newRemaining > 0) {
+            $newStatus = 'in_processing';
+        }
+
+        $fruitBatch->update([
+            'total_received_qty' => $totalReceived,
+            'qty_remaining'      => $newRemaining,
+            'total_raw_cost'     => $totalRawCost,
+            'weighted_unit_cost' => $weightedCost,
+            'status'             => $newStatus,
+        ]);
     }
 }

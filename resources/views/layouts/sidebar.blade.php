@@ -12,6 +12,8 @@
         ['label' => 'Current Stock',        'icon' => 'fas fa-boxes',               'url' => route('stock.index'),                   'active' => request()->routeIs('stock.index') || request()->routeIs('stock.item.*')],
         ['label' => 'Stock Batches',        'icon' => 'fas fa-layer-group',         'url' => route('stock.batches.index'),           'active' => request()->routeIs('stock.batches.*')],
         ['label' => 'Stock Ledger',         'icon' => 'fas fa-history',             'url' => route('stock.transactions.index'),      'active' => request()->routeIs('stock.transactions.*')],
+        ['label' => 'Daily Fruit Batches',  'icon' => 'fas fa-calendar-day',        'url' => route('daily-batches.index'),           'active' => request()->routeIs('daily-batches.*')],
+        ['label' => 'Production & Costing', 'icon' => 'fas fa-industry',            'url' => route('production-orders.index'),       'active' => request()->routeIs('production-orders.*')],
         ['label' => 'Users',                'icon' => 'fas fa-users-cog',           'url' => route('master.users.index'),            'active' => request()->routeIs('master.users.*')],
     ];
 @endphp

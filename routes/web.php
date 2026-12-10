@@ -16,6 +16,8 @@ use App\Http\Controllers\GrnController;
 use App\Http\Controllers\StockController;
 use App\Http\Controllers\StockBatchController;
 use App\Http\Controllers\StockTransactionController;
+use App\Http\Controllers\DailyFruitBatchController;
+use App\Http\Controllers\ProductionOrderController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -113,6 +115,24 @@ Route::middleware(['auth', 'role:Admin'])->group(function () {
     Route::get    ('/stock/batches/{id}',      [StockBatchController::class, 'show']           )->name('stock.batches.show');
     Route::get    ('/stock/transactions',      [StockTransactionController::class, 'index']    )->name('stock.transactions.index');
     Route::post   ('/stock/transactions/data', [StockTransactionController::class, 'getData']  )->name('stock.transactions.data');
+
+    // Daily Fruit Batches
+    Route::get    ('/daily-batches',               [DailyFruitBatchController::class, 'index']      )->name('daily-batches.index');
+    Route::post   ('/daily-batches/data',          [DailyFruitBatchController::class, 'getData']    )->name('daily-batches.data');
+    Route::post   ('/daily-batches/consolidate',   [DailyFruitBatchController::class, 'consolidate'])->name('daily-batches.consolidate');
+    Route::get    ('/daily-batches/{id}',          [DailyFruitBatchController::class, 'show']       )->name('daily-batches.show');
+    Route::put    ('/daily-batches/{id}',          [DailyFruitBatchController::class, 'updateLabel'])->name('daily-batches.update');
+
+    // Production & Costing Orders
+    Route::get    ('/production-orders',                [ProductionOrderController::class, 'index']   )->name('production-orders.index');
+    Route::post   ('/production-orders/data',           [ProductionOrderController::class, 'getData'] )->name('production-orders.data');
+    Route::get    ('/production-orders/create',         [ProductionOrderController::class, 'create']  )->name('production-orders.create');
+    Route::post   ('/production-orders',                [ProductionOrderController::class, 'store']   )->name('production-orders.store');
+    Route::get    ('/production-orders/{id}',           [ProductionOrderController::class, 'show']    )->name('production-orders.show');
+    Route::get    ('/production-orders/{id}/edit',      [ProductionOrderController::class, 'edit']    )->name('production-orders.edit');
+    Route::put    ('/production-orders/{id}',           [ProductionOrderController::class, 'update']  )->name('production-orders.update');
+    Route::post   ('/production-orders/{id}/complete',  [ProductionOrderController::class, 'complete'])->name('production-orders.complete');
+    Route::post   ('/production-orders/{id}/cancel',    [ProductionOrderController::class, 'cancel']  )->name('production-orders.cancel');
 
     // Users
     Route::get    ('/master/users',                  [UserController::class, 'index']        )->name('master.users.index');
