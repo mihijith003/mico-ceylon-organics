@@ -203,11 +203,9 @@
         <div class="d-flex align-items-center">
             <a class="navbar-brand" href="{{ route('master.dashboard') }}">
                 <div class="brand-icon-circle"><i class="fas fa-leaf"></i></div>
-                <span>Mico Ceylon</span>
+                <span>Mico Ceylon Organics</span>
             </a>
-            <button class="btn-toggle-sidebar"
-                    @click="window.innerWidth <= 768 ? mobileSidebarOpen = !mobileSidebarOpen : micoToggleSidebar()"
-                    type="button" aria-label="Toggle sidebar">
+            <button class="btn-toggle-sidebar" type="button" aria-label="Toggle sidebar">
                 <i class="fas fa-bars"></i>
             </button>
         </div>
@@ -277,6 +275,15 @@
 <script>
     $(document).ready(function () {
         if (typeof feather !== 'undefined') feather.replace();
+
+        $(document).on('click', '.btn-toggle-sidebar', function () {
+            if (window.innerWidth <= 768) {
+                $('.sidebar').toggleClass('mobile-open');
+                $('.sidebar-backdrop').toggleClass('show');
+            } else {
+                window.micoToggleSidebar();
+            }
+        });
 
         // Mobile sidebar close on backdrop click
         $(document).on('click', '.sidebar-backdrop', function () {
