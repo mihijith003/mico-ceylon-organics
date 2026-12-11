@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreGrnRequest;
 use App\Http\Requests\UpdateGrnRequest;
+use App\Models\DailyFruitBatch;
+use App\Models\DailyFruitBatchSource;
 use App\Models\Grn;
 use App\Models\GrnItem;
 use App\Models\PurchaseOrder;
@@ -13,6 +15,8 @@ use App\Models\StockTransaction;
 use App\Models\StorageLocation;
 use App\Models\Supplier;
 use App\Models\SupplierItem;
+use App\Models\VehicleInspection;
+use App\Models\VehicleInspectionChecklistItem;
 use App\Services\CodeGenerator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -108,9 +112,11 @@ class GrnController extends Controller
         $selectedPoId = $orders->contains('id', (int) $request->query('po_id')) ? (int) $request->query('po_id') : null;
 
         return view('grns.create', [
-            'orders'       => $orders,
-            'locations'    => $this->activeLocations(),
-            'selectedPoId' => $selectedPoId,
+            'orders'              => $orders,
+            'locations'           => $this->activeLocations(),
+            'selectedPoId'        => $selectedPoId,
+            'checklistItems'      => VehicleInspectionChecklistItem::active()->get(),
+            'approvedInspections' => $this->availableInspections(),
         ]);
     }
 
@@ -129,6 +135,7 @@ class GrnController extends Controller
                 ]);
 
                 $this->syncLines($grn, $request->input('items'));
+                $this->syncVehicleInspection($grn, $request);
 
                 if ($request->input('action') === 'complete') {
                     $this->completeGrn($grn->id);
@@ -150,8 +157,11 @@ class GrnController extends Controller
 
     public function show($id)
     {
-        $grn = Grn::with(['purchaseOrder.supplier', 'receiver', 'storageLocation', 'items.item', 'items.uom', 'items.stockBatch', 'items.storageLocation'])
-            ->findOrFail($id);
+        $grn = Grn::with([
+            'purchaseOrder.supplier', 'receiver', 'storageLocation',
+            'vehicleInspection.results.checklistItem', 'vehicleInspection.inspector',
+            'items.item', 'items.uom', 'items.stockBatch', 'items.storageLocation',
+        ])->findOrFail($id);
 
         $lineIds = $grn->items->pluck('id');
         $activities = Activity::with('causer')
@@ -166,7 +176,7 @@ class GrnController extends Controller
 
     public function edit($id)
     {
-        $grn = Grn::with('items')->findOrFail($id);
+        $grn = Grn::with(['items', 'vehicleInspection.results'])->findOrFail($id);
 
         if (! $grn->isEditable()) {
             return redirect()->route('grns.show', $grn->id)
@@ -174,8 +184,10 @@ class GrnController extends Controller
         }
 
         return view('grns.edit', [
-            'grn'       => $grn,
-            'locations' => $this->activeLocations(),
+            'grn'                 => $grn,
+            'locations'           => $this->activeLocations(),
+            'checklistItems'      => VehicleInspectionChecklistItem::active()->get(),
+            'approvedInspections' => $this->availableInspections($grn->vehicle_inspection_id),
         ]);
     }
 
@@ -197,6 +209,7 @@ class GrnController extends Controller
 
                 $grn->items()->get()->each->delete();
                 $this->syncLines($grn, $request->input('items'));
+                $this->syncVehicleInspection($grn, $request);
 
                 if ($request->input('action') === 'complete') {
                     $this->completeGrn($grn->id);
@@ -296,6 +309,73 @@ class GrnController extends Controller
         return StorageLocation::where('status', true)->orderBy('name')->get(['id', 'name']);
     }
 
+    private function availableInspections(?int $includeId = null)
+    {
+        return VehicleInspection::with('supplier')
+            ->where(function ($q) use ($includeId) {
+                $q->whereIn('overall_result', ['passed', 'conditional']);
+                if ($includeId) {
+                    $q->orWhere('id', $includeId);
+                }
+            })
+            ->orderByDesc('id')->limit(50)->get();
+    }
+
+    private function syncVehicleInspection(Grn $grn, Request $request): void
+    {
+        $mode = $request->input('vi_mode', 'none');
+        if ($mode === 'none') {
+            return;
+        }
+
+        $po = $grn->purchaseOrder;
+
+        if ($mode === 'existing' && $request->filled('vehicle_inspection_id')) {
+            $viId = (int) $request->vehicle_inspection_id;
+            $grn->update(['vehicle_inspection_id' => $viId]);
+            VehicleInspection::where('id', $viId)->update([
+                'grn_id'            => $grn->id,
+                'purchase_order_id' => $grn->purchase_order_id,
+            ]);
+            return;
+        }
+
+        if ($mode === 'inline') {
+            $viData = $request->input('vi', []);
+            $vi = $grn->vehicleInspection;
+
+            $attrs = [
+                'vehicle_number'    => strtoupper(trim((string) ($viData['vehicle_number'] ?? ''))),
+                'driver_name'       => $viData['driver_name'] ?? null,
+                'driver_contact'    => $viData['driver_contact'] ?? null,
+                'inspection_date'   => $grn->received_date,
+                'supplier_id'       => $po?->supplier_id,
+                'purchase_order_id' => $grn->purchase_order_id,
+                'grn_id'            => $grn->id,
+                'overall_result'    => $viData['overall_result'] ?? 'passed',
+                'general_remarks'   => $viData['general_remarks'] ?? null,
+            ];
+
+            if ($vi) {
+                $vi->update($attrs);
+                $vi->results()->delete();
+            } else {
+                $attrs['inspection_number'] = CodeGenerator::next('VI', 4);
+                $attrs['inspected_by']      = auth()->id();
+                $vi = VehicleInspection::create($attrs);
+                $grn->update(['vehicle_inspection_id' => $vi->id]);
+            }
+
+            foreach ($viData['results'] ?? [] as $itemId => $row) {
+                $vi->results()->create([
+                    'checklist_item_id' => (int) $itemId,
+                    'is_compliant'      => filter_var($row['is_compliant'] ?? true, FILTER_VALIDATE_BOOLEAN),
+                    'comments'          => $row['comments'] ?? null,
+                ]);
+            }
+        }
+    }
+
     private function respond(Request $request, string $redirectTo, ?string $error, string $success)
     {
         if ($request->expectsJson()) {
@@ -340,6 +420,10 @@ class GrnController extends Controller
                 : "GRN {$grn->grn_number} is already completed.");
         }
 
+        if ($grn->vehicle_inspection_id && ($vi = $grn->vehicleInspection) && ! $vi->isApprovedForGrn()) {
+            throw new RuntimeException("Cannot complete GRN: Vehicle Inspection {$vi->inspection_number} ({$vi->vehicle_number}) was Rejected.");
+        }
+
         // 1. Lock PO + its lines and re-verify.
         $po = PurchaseOrder::lockForUpdate()->findOrFail($grn->purchase_order_id);
         if (! in_array($po->status, ['issued', 'partially_received'], true)) {
@@ -347,7 +431,7 @@ class GrnController extends Controller
         }
         $poLines = PurchaseOrderItem::where('purchase_order_id', $po->id)->lockForUpdate()->get()->keyBy('id');
 
-        $lines = $grn->items()->get();
+        $lines = $grn->items()->with('item')->get();
         foreach ($lines as $line) {
             $poLine = $poLines->get($line->purchase_order_item_id);
             if (! $poLine) {
@@ -403,6 +487,10 @@ class GrnController extends Controller
             SupplierItem::where('supplier_id', $po->supplier_id)
                 ->where('item_id', $line->item_id)
                 ->update(['last_price' => $line->unit_cost]);
+
+            if ($line->item && $line->item->item_type === 'raw_fruit') {
+                $this->attachToDailyFruitBatch($grn, $po, $line, $batch, $accepted);
+            }
         }
 
         // 3. Recalculate PO status.
@@ -418,5 +506,69 @@ class GrnController extends Controller
         $grn->update(['status' => 'completed']);
 
         return $grn;
+    }
+
+    /**
+     * Group accepted raw fruit receipts by (item_id, received_date) into a DailyFruitBatch.
+     */
+    private function attachToDailyFruitBatch(Grn $grn, PurchaseOrder $po, GrnItem $line, StockBatch $batch, float $accepted): void
+    {
+        $intakeDate = $grn->received_date->format('Y-m-d');
+
+        $fruitBatch = DailyFruitBatch::where('item_id', $line->item_id)
+            ->whereDate('intake_date', $intakeDate)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $fruitBatch) {
+            $existingDays = DailyFruitBatch::distinct('intake_date')->count('intake_date');
+            $dayForDate   = DailyFruitBatch::whereDate('intake_date', $intakeDate)->exists();
+            $dayNum       = $dayForDate ? $existingDays : ($existingDays + 1);
+            $batchNum     = DailyFruitBatch::withTrashed()->count() + 1;
+
+            $fruitBatch = DailyFruitBatch::create([
+                'batch_code'         => CodeGenerator::next('FB', 4),
+                'batch_label'        => "Day {$dayNum} - Batch {$batchNum}",
+                'intake_date'        => $intakeDate,
+                'item_id'            => $line->item_id,
+                'uom_id'             => $line->uom_id,
+                'total_received_qty' => 0,
+                'qty_remaining'      => 0,
+                'total_raw_cost'     => 0,
+                'weighted_unit_cost' => 0,
+                'status'             => 'open',
+                'created_by'         => auth()->id() ?? $grn->received_by,
+            ]);
+        }
+
+        $lineCost = round($accepted * (float) $line->unit_cost, 2);
+
+        DailyFruitBatchSource::create([
+            'daily_fruit_batch_id' => $fruitBatch->id,
+            'stock_batch_id'       => $batch->id,
+            'grn_id'               => $grn->id,
+            'supplier_id'          => $po->supplier_id,
+            'allocated_qty'        => $accepted,
+            'unit_cost'            => $line->unit_cost,
+            'line_cost'            => $lineCost,
+        ]);
+
+        $totalReceived = round((float) $fruitBatch->sources()->sum('allocated_qty'), 3);
+        $totalRawCost  = round((float) $fruitBatch->sources()->sum('line_cost'), 2);
+        $newRemaining  = round((float) $fruitBatch->qty_remaining + $accepted, 3);
+        $weightedCost  = $totalReceived > 0 ? round($totalRawCost / $totalReceived, 4) : 0;
+
+        $newStatus = $fruitBatch->status;
+        if ($newStatus === 'exhausted' && $newRemaining > 0) {
+            $newStatus = 'in_processing';
+        }
+
+        $fruitBatch->update([
+            'total_received_qty' => $totalReceived,
+            'qty_remaining'      => $newRemaining,
+            'total_raw_cost'     => $totalRawCost,
+            'weighted_unit_cost' => $weightedCost,
+            'status'             => $newStatus,
+        ]);
     }
 }

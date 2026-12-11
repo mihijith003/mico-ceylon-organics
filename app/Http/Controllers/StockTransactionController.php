@@ -83,6 +83,8 @@ class StockTransactionController extends Controller
             $ref = e($t->reference_number ?? '—');
             if ($t->reference_type === 'GRN' && $t->reference_id) {
                 $ref = '<a href="' . route('grns.show', $t->reference_id) . '">' . e($t->reference_number) . '</a>';
+            } elseif ($t->reference_type === 'PRODUCTION' && $t->reference_id) {
+                $ref = '<a href="' . route('production-orders.show', $t->reference_id) . '">' . e($t->reference_number) . '</a>';
             }
 
             $batch = $t->stockBatch

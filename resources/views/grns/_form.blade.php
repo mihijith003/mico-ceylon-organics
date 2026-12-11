@@ -68,6 +68,95 @@
         </div>
     </div>
 
+    {{-- Vehicle Inspection Card --}}
+    @php
+        $viMode = old('vi_mode', ($grn && $grn->vehicle_inspection_id) ? 'existing' : 'none');
+        $inlineVi = $grn?->vehicleInspection;
+        $inlineResults = [];
+        if (old('vi.results')) {
+            $inlineResults = old('vi.results');
+        } elseif ($inlineVi) {
+            foreach ($inlineVi->results as $r) {
+                $inlineResults[$r->checklist_item_id] = ['is_compliant' => $r->is_compliant ? '1' : '0', 'comments' => $r->comments];
+            }
+        }
+    @endphp
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header py-2 bg-transparent border-bottom d-flex justify-content-between align-items-center">
+            <h6 class="mb-0 font-weight-bold"><i class="fas fa-clipboard-list mr-1 text-info"></i> Vehicle Inspection Check List</h6>
+            <div class="btn-group btn-group-sm btn-group-toggle" data-toggle="buttons">
+                <label class="btn btn-outline-secondary {{ $viMode === 'none' ? 'active' : '' }}">
+                    <input type="radio" name="vi_mode" value="none" {{ $viMode === 'none' ? 'checked' : '' }}> Skip / Later
+                </label>
+                <label class="btn btn-outline-info {{ $viMode === 'existing' ? 'active' : '' }}">
+                    <input type="radio" name="vi_mode" value="existing" {{ $viMode === 'existing' ? 'checked' : '' }}> Link Existing
+                </label>
+                <label class="btn btn-outline-success {{ $viMode === 'inline' ? 'active' : '' }}">
+                    <input type="radio" name="vi_mode" value="inline" {{ $viMode === 'inline' ? 'checked' : '' }}> Record Inline
+                </label>
+            </div>
+        </div>
+        <div class="card-body py-2" id="viExistingBox" style="{{ $viMode === 'existing' ? '' : 'display:none;' }}">
+            <label class="small font-weight-bold">Select Approved Vehicle Inspection</label>
+            <select name="vehicle_inspection_id" class="form-control form-control-sm">
+                <option value="">— Select Inspection —</option>
+                @foreach($approvedInspections ?? [] as $ai)
+                    <option value="{{ $ai->id }}" {{ old('vehicle_inspection_id', $grn->vehicle_inspection_id ?? '') == $ai->id ? 'selected' : '' }}>
+                        {{ $ai->inspection_number }} — {{ $ai->vehicle_number }} ({{ $ai->inspection_date->format('Y-m-d') }}, {{ ucfirst($ai->overall_result) }})
+                    </option>
+                @endforeach
+            </select>
+        </div>
+        <div class="card-body py-2" id="viInlineBox" style="{{ $viMode === 'inline' ? '' : 'display:none;' }}">
+            <div class="row mb-2">
+                <div class="col-md-3 mb-2">
+                    <label class="small font-weight-bold">Vehicle Number <span class="text-danger">*</span></label>
+                    <input type="text" name="vi[vehicle_number]" class="form-control form-control-sm text-uppercase" placeholder="e.g. PY-6629" value="{{ old('vi.vehicle_number', $inlineVi->vehicle_number ?? '') }}">
+                </div>
+                <div class="col-md-3 mb-2">
+                    <label class="small font-weight-bold">Driver Name</label>
+                    <input type="text" name="vi[driver_name]" class="form-control form-control-sm" value="{{ old('vi.driver_name', $inlineVi->driver_name ?? '') }}">
+                </div>
+                <div class="col-md-3 mb-2">
+                    <label class="small font-weight-bold">Outcome <span class="text-danger">*</span></label>
+                    <select name="vi[overall_result]" class="form-control form-control-sm">
+                        <option value="passed" {{ old('vi.overall_result', $inlineVi->overall_result ?? 'passed') === 'passed' ? 'selected' : '' }}>Accepted (Passed)</option>
+                        <option value="conditional" {{ old('vi.overall_result', $inlineVi->overall_result ?? '') === 'conditional' ? 'selected' : '' }}>Accepted with Remarks</option>
+                        <option value="rejected" {{ old('vi.overall_result', $inlineVi->overall_result ?? '') === 'rejected' ? 'selected' : '' }}>Rejected</option>
+                    </select>
+                </div>
+                <div class="col-md-3 mb-2 d-flex align-items-end justify-content-end">
+                    <button type="button" id="btnGrnMarkAllYes" class="btn btn-outline-success btn-sm"><i class="fas fa-check-double mr-1"></i> Mark All Yes</button>
+                </div>
+                <div class="col-md-12">
+                    <input type="text" name="vi[general_remarks]" class="form-control form-control-sm" placeholder="General remarks (required if Rejected)..." value="{{ old('vi.general_remarks', $inlineVi->general_remarks ?? '') }}">
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered mb-0" style="font-size:.82rem;">
+                    <thead class="thead-light">
+                        <tr><th style="width:35px">#</th><th>Checklist Item</th><th class="text-center" style="width:60px">Yes</th><th class="text-center" style="width:60px">No</th><th>Comments</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach($checklistItems ?? [] as $idx => $ci)
+                            @php
+                                $v = $inlineResults[$ci->id]['is_compliant'] ?? '1';
+                                $c = $inlineResults[$ci->id]['comments'] ?? '';
+                            @endphp
+                            <tr>
+                                <td class="text-muted">{{ $idx + 1 }}</td>
+                                <td class="font-weight-bold">{{ $ci->name }}</td>
+                                <td class="text-center"><input type="radio" class="grn-vi-yes" name="vi[results][{{ $ci->id }}][is_compliant]" value="1" {{ (string)$v === '1' ? 'checked' : '' }}></td>
+                                <td class="text-center"><input type="radio" name="vi[results][{{ $ci->id }}][is_compliant]" value="0" {{ (string)$v === '0' ? 'checked' : '' }}></td>
+                                <td><input type="text" name="vi[results][{{ $ci->id }}][comments]" class="form-control form-control-sm" value="{{ $c }}" maxlength="500"></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
     <div class="card shadow-sm border-0 mb-3">
         <div class="card-header py-2 bg-transparent border-bottom"><h6 class="mb-0 font-weight-bold">Items Received</h6></div>
         <div class="card-body p-0">
@@ -164,6 +253,12 @@ $(document).ready(function () {
     $('#receivedDate').on('change', function () {
         $('.line-row').each(function () { var t = $(this); if (t.data('auto') == 1 && t.data('shelf') && (parseFloat(t.find('.l-rec').val()) || 0) > 0) t.find('.l-exp').val(addDays($('#receivedDate').val(), t.data('shelf'))); });
     });
+    $('input[name="vi_mode"]').on('change', function () {
+        var m = $('input[name="vi_mode"]:checked').val();
+        $('#viExistingBox').toggle(m === 'existing');
+        $('#viInlineBox').toggle(m === 'inline');
+    });
+    $('#btnGrnMarkAllYes').on('click', function () { $('.grn-vi-yes').prop('checked', true); });
     $('#poSelect').on('change', function () { initial = {}; load(); });
 
     $('.btn-submit').on('click', function () { $('#formAction').val($(this).data('action')); });

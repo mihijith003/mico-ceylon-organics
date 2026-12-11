@@ -33,6 +33,46 @@
             </div>
         </div>
 
+        {{-- Vehicle Inspection Summary --}}
+        <div class="card shadow-sm border-0 mb-3">
+            <div class="card-header py-2 bg-transparent border-bottom d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 font-weight-bold"><i class="fas fa-clipboard-list mr-1 text-info"></i> Vehicle Inspection Check List</h6>
+                @if($grn->vehicleInspection)
+                    <div>
+                        <a href="{{ route('vehicle-inspections.show', $grn->vehicleInspection->id) }}" class="badge badge-light border mr-1">{{ $grn->vehicleInspection->inspection_number }}</a>
+                        <span class="badge badge-dark mr-1">{{ $grn->vehicleInspection->vehicle_number }}</span>
+                        {!! $grn->vehicleInspection->result_badge !!}
+                    </div>
+                @else
+                    <a href="{{ route('vehicle-inspections.create', ['grn_id' => $grn->id]) }}" class="btn btn-outline-info btn-sm">
+                        <i class="fas fa-plus mr-1"></i> Record Vehicle Inspection
+                    </a>
+                @endif
+            </div>
+            @if($grn->vehicleInspection)
+            <div class="card-body p-0">
+                <table class="table table-sm table-bordered mb-0" style="font-size:.82rem;">
+                    <thead class="thead-light">
+                        <tr><th style="width:35px">#</th><th>Checklist Item</th><th class="text-center" style="width:55px">Yes</th><th class="text-center" style="width:55px">No</th><th>Comments</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach($grn->vehicleInspection->results->sortBy(fn($r) => $r->checklistItem->sort_order ?? 0)->values() as $idx => $r)
+                        <tr>
+                            <td class="text-muted">{{ $idx + 1 }}</td>
+                            <td>{{ $r->checklistItem->name ?? '—' }}</td>
+                            <td class="text-center">@if($r->is_compliant)<i class="fas fa-check text-success"></i>@endif</td>
+                            <td class="text-center">@if(!$r->is_compliant)<i class="fas fa-times text-danger"></i>@endif</td>
+                            <td>{{ $r->comments ?? '—' }}</td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            @else
+            <div class="card-body py-2 small text-muted">No vehicle inspection linked to this GRN yet.</div>
+            @endif
+        </div>
+
         <div class="card shadow-sm border-0 mb-3">
             <div class="card-header py-2 bg-transparent border-bottom"><h6 class="mb-0 font-weight-bold">Items ({{ $grn->items->count() }})</h6></div>
             <div class="card-body p-0">

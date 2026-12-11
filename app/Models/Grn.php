@@ -14,7 +14,7 @@ class Grn extends Model
 
     protected $fillable = [
         'grn_number', 'purchase_order_id', 'received_date', 'received_by',
-        'storage_location_id', 'notes', 'status',
+        'storage_location_id', 'vehicle_inspection_id', 'notes', 'status',
     ];
 
     protected $casts = ['received_date' => 'date'];
@@ -47,6 +47,11 @@ class Grn extends Model
     public function items()
     {
         return $this->hasMany(GrnItem::class);
+    }
+
+    public function vehicleInspection()
+    {
+        return $this->belongsTo(VehicleInspection::class)->withTrashed();
     }
 
     public function isEditable(): bool

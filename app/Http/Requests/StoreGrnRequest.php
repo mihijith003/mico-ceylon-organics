@@ -43,6 +43,16 @@ class StoreGrnRequest extends FormRequest
             'storage_location_id' => ['required', Rule::exists('storage_locations', 'id')->where('status', 1)->whereNull('deleted_at')],
             'notes'               => 'nullable|string|max:5000',
             'action'              => 'nullable|in:draft,complete',
+            'vi_mode'             => 'nullable|in:none,existing,inline',
+            'vehicle_inspection_id' => 'required_if:vi_mode,existing|nullable|exists:vehicle_inspections,id,deleted_at,NULL',
+            'vi.vehicle_number'   => 'required_if:vi_mode,inline|nullable|string|max:30',
+            'vi.driver_name'      => 'nullable|string|max:150',
+            'vi.driver_contact'   => 'nullable|string|max:30',
+            'vi.overall_result'   => 'required_if:vi_mode,inline|nullable|in:passed,conditional,rejected',
+            'vi.general_remarks'  => 'nullable|string|max:2000',
+            'vi.results'          => 'required_if:vi_mode,inline|nullable|array',
+            'vi.results.*.is_compliant' => 'nullable|in:0,1,true,false',
+            'vi.results.*.comments'     => 'nullable|string|max:500',
 
             'items'                            => 'required|array|min:1',
             'items.*.purchase_order_item_id'   => 'required|distinct|integer',
@@ -68,6 +78,9 @@ class StoreGrnRequest extends FormRequest
             'items.min'                    => 'Enter a received quantity for at least one line.',
             'items.*.qty_received.gt'      => 'Received quantity must be greater than zero.',
             'items.*.purchase_order_item_id.distinct' => 'A PO line can only appear once in a GRN.',
+            'vehicle_inspection_id.required_if'       => 'Select an existing Vehicle Inspection or switch mode.',
+            'vi.vehicle_number.required_if'           => 'Vehicle registration number is required for inline inspection.',
+            'vi.overall_result.required_if'           => 'Select an overall inspection outcome.',
         ];
     }
 
