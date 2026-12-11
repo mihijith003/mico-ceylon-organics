@@ -18,6 +18,8 @@ use App\Http\Controllers\StockBatchController;
 use App\Http\Controllers\StockTransactionController;
 use App\Http\Controllers\DailyFruitBatchController;
 use App\Http\Controllers\ProductionOrderController;
+use App\Http\Controllers\VehicleInspectionChecklistController;
+use App\Http\Controllers\VehicleInspectionController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -133,6 +135,24 @@ Route::middleware(['auth', 'role:Admin'])->group(function () {
     Route::put    ('/production-orders/{id}',           [ProductionOrderController::class, 'update']  )->name('production-orders.update');
     Route::post   ('/production-orders/{id}/complete',  [ProductionOrderController::class, 'complete'])->name('production-orders.complete');
     Route::post   ('/production-orders/{id}/cancel',    [ProductionOrderController::class, 'cancel']  )->name('production-orders.cancel');
+
+    // Inspection Checklist Master
+    Route::get    ('/master/inspection-checklist',               [VehicleInspectionChecklistController::class, 'index']       )->name('master.inspection-checklist.index');
+    Route::post   ('/master/inspection-checklist/data',          [VehicleInspectionChecklistController::class, 'getData']     )->name('master.inspection-checklist.data');
+    Route::post   ('/master/inspection-checklist',               [VehicleInspectionChecklistController::class, 'store']       )->name('master.inspection-checklist.store');
+    Route::get    ('/master/inspection-checklist/{id}/edit-data',[VehicleInspectionChecklistController::class, 'editData']    )->name('master.inspection-checklist.edit-data');
+    Route::put    ('/master/inspection-checklist/{id}',          [VehicleInspectionChecklistController::class, 'update']      )->name('master.inspection-checklist.update');
+    Route::post   ('/master/inspection-checklist/{id}/toggle',   [VehicleInspectionChecklistController::class, 'toggleStatus'])->name('master.inspection-checklist.toggle');
+
+    // Vehicle Inspections
+    Route::get    ('/vehicle-inspections',         [VehicleInspectionController::class, 'index']  )->name('vehicle-inspections.index');
+    Route::post   ('/vehicle-inspections/data',    [VehicleInspectionController::class, 'getData'])->name('vehicle-inspections.data');
+    Route::get    ('/vehicle-inspections/create',  [VehicleInspectionController::class, 'create'] )->name('vehicle-inspections.create');
+    Route::post   ('/vehicle-inspections',         [VehicleInspectionController::class, 'store']  )->name('vehicle-inspections.store');
+    Route::get    ('/vehicle-inspections/{id}',    [VehicleInspectionController::class, 'show']   )->name('vehicle-inspections.show');
+    Route::get    ('/vehicle-inspections/{id}/edit',[VehicleInspectionController::class, 'edit']  )->name('vehicle-inspections.edit');
+    Route::put    ('/vehicle-inspections/{id}',    [VehicleInspectionController::class, 'update'] )->name('vehicle-inspections.update');
+    Route::delete ('/vehicle-inspections/{id}',    [VehicleInspectionController::class, 'destroy'])->name('vehicle-inspections.destroy');
 
     // Users
     Route::get    ('/master/users',                  [UserController::class, 'index']        )->name('master.users.index');

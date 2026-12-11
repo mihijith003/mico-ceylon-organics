@@ -36,6 +36,9 @@ class RoleAccessTest extends TestCase
         '/daily-batches',
         '/production-orders',
         '/production-orders/create',
+        '/master/inspection-checklist',
+        '/vehicle-inspections',
+        '/vehicle-inspections/create',
     ];
 
     protected function setUp(): void
@@ -150,6 +153,24 @@ class RoleAccessTest extends TestCase
     public function production_and_daily_batch_pages_enforce_access_control(): void
     {
         $urls = ['/daily-batches', '/production-orders', '/production-orders/create'];
+
+        foreach ($urls as $url) {
+            $this->get($url)->assertRedirect('/login');
+        }
+
+        foreach (['Supplier', 'Customer'] as $role) {
+            $user = User::factory()->create(['is_active' => true]);
+            $user->assignRole($role);
+            foreach ($urls as $url) {
+                $this->actingAs($user)->get($url)->assertStatus(403);
+            }
+        }
+    }
+
+    /** @test */
+    public function vehicle_inspection_pages_enforce_access_control(): void
+    {
+        $urls = ['/master/inspection-checklist', '/vehicle-inspections', '/vehicle-inspections/create'];
 
         foreach ($urls as $url) {
             $this->get($url)->assertRedirect('/login');
