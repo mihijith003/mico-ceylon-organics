@@ -65,8 +65,11 @@
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
 
+        html { font-size: 19px; }
+
         body {
             font-family: 'Poppins', 'Inter', sans-serif;
+            font-size: 1rem;
             background-color: var(--light);
             color: #333;
             min-height: 100vh;
@@ -133,8 +136,8 @@
             padding: 9px 14px 9px 12px; border-left: 3px solid transparent;
             border-radius: 10px; text-decoration: none; color: var(--neutral); transition: background .2s, color .2s;
         }
-        .sidebar li a i { flex: 0 0 22px; width: 22px; text-align: center; font-size: 16px; color: var(--muted); }
-        .sidebar .nav-label { font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sidebar li a i { flex: 0 0 22px; width: 22px; text-align: center; font-size: 17px; color: var(--muted); }
+        .sidebar .nav-label { font-size: 17px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .sidebar li a:hover { background: var(--neutral-bg); color: var(--text); }
         .sidebar li a:hover i { color: var(--text); }
         .sidebar li.active a {
@@ -181,7 +184,8 @@
 
         /* ── UTILITY ── */
         .page-header { background: #fff; border-radius: 10px; padding: 14px 20px; margin-bottom: 18px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
-        .page-header h1 { font-size: 1.15rem; font-weight: 600; color: var(--text); margin: 0; }
+        .page-header h1 { font-size: 1.3rem; font-weight: 600; color: var(--text); margin: 0; }
+        .home-section .table { font-size: 0.94rem !important; }
         .border-left-primary { border-left: 4px solid var(--primary) !important; }
         .border-left-success { border-left: 4px solid #28a745 !important; }
         .border-left-info    { border-left: 4px solid #17a2b8 !important; }
@@ -199,38 +203,34 @@
         <div class="d-flex align-items-center">
             <a class="navbar-brand" href="{{ route('master.dashboard') }}">
                 <div class="brand-icon-circle"><i class="fas fa-leaf"></i></div>
-                <span>Mico Ceylon</span>
+                <span>Mico Ceylon Organics</span>
             </a>
-            <button class="btn-toggle-sidebar"
-                    @click="window.innerWidth <= 768 ? mobileSidebarOpen = !mobileSidebarOpen : micoToggleSidebar()"
-                    type="button" aria-label="Toggle sidebar">
+            <button class="btn-toggle-sidebar" type="button" aria-label="Toggle sidebar">
                 <i class="fas fa-bars"></i>
             </button>
         </div>
 
         <div class="nav-right-items">
-            <div style="position: relative;">
-                <div class="user-avatar-btn" @click="userMenuOpen = !userMenuOpen">
-                    <div style="font-weight: 700; color: var(--primary); font-size: 14px;">
+            <div style="position: relative;" id="userMenuWrapper">
+                <div class="user-avatar-btn" id="btnUserMenu" role="button" tabindex="0" aria-label="User menu">
+                    <div id="navUserInitials" style="font-weight: 700; color: var(--primary); font-size: 14px;">
                         {{ strtoupper(substr(auth()->user()->name ?? 'U', 0, 2)) }}
                     </div>
                 </div>
-                <div x-show="userMenuOpen" @click.away="userMenuOpen = false"
-                     x-transition:enter="transition ease-out duration-100"
-                     x-transition:enter-start="transform opacity-0 scale-95"
-                     x-transition:enter-end="transform opacity-100 scale-100"
-                     x-transition:leave="transition ease-in duration-75"
-                     x-transition:leave-start="transform opacity-100 scale-100"
-                     x-transition:leave-end="transform opacity-0 scale-95"
-                     class="user-profile-menu" style="display: none;">
+                <div id="userProfileMenu" class="user-profile-menu" style="display: none;">
                     <div style="padding: 14px; background: #f8fafc; text-align: center; border-bottom: 1px solid #e2e8f0;">
-                        <div style="width: 44px; height: 44px; border-radius: 50%; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: bold; margin: 0 auto 6px;">
+                        <div id="menuUserInitials" style="width: 44px; height: 44px; border-radius: 50%; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: bold; margin: 0 auto 6px;">
                             {{ strtoupper(substr(auth()->user()->name ?? 'U', 0, 2)) }}
                         </div>
-                        <div style="font-weight: 700; color: #1e293b; font-size: 13px;">{{ auth()->user()->name ?? 'User' }}</div>
+                        <div id="menuUserName" style="font-weight: 700; color: #1e293b; font-size: 13px;">{{ auth()->user()->name ?? 'User' }}</div>
                         <div style="font-size: 11px; color: #64748b;">{{ auth()->user()->getRoleNames()->first() ?? '' }}</div>
                     </div>
                     <div style="padding: 8px;">
+                        <button type="button" id="btnOpenAccountModal"
+                                style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 13px; color: #1e293b; width: 100%; border: none; background: transparent; border-radius: 6px; cursor: pointer;"
+                                onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='transparent'">
+                            <i class="fas fa-user-cog text-info"></i> Change Name / Password
+                        </button>
                         <form method="POST" action="{{ route('logout') }}" style="margin: 0;">
                             @csrf
                             <button type="submit" style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 13px; color: #ef4444; width: 100%; border: none; background: transparent; border-radius: 6px; cursor: pointer;"
@@ -267,6 +267,44 @@
     </div>
 </div>
 
+<!-- Account Settings Modal -->
+<div class="modal fade" id="accountModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header py-2 bg-light">
+                <h6 class="modal-title font-weight-bold"><i class="fas fa-user-cog mr-1 text-info"></i> Account Settings</h6>
+                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+            </div>
+            <form id="accountForm">
+                <div class="modal-body small">
+                    <div class="form-group mb-2">
+                        <label class="font-weight-bold">Name <span class="text-danger">*</span></label>
+                        <input type="text" name="name" id="accName" class="form-control form-control-sm" value="{{ auth()->user()->name ?? '' }}" required maxlength="255">
+                    </div>
+                    <hr class="my-2">
+                    <div class="text-muted mb-2">Leave password fields blank to keep your current password.</div>
+                    <div class="form-group mb-2">
+                        <label class="font-weight-bold">Current Password</label>
+                        <input type="password" name="current_password" id="accCurPass" class="form-control form-control-sm">
+                    </div>
+                    <div class="form-group mb-2">
+                        <label class="font-weight-bold">New Password</label>
+                        <input type="password" name="password" id="accNewPass" class="form-control form-control-sm" minlength="8">
+                    </div>
+                    <div class="form-group mb-0">
+                        <label class="font-weight-bold">Confirm New Password</label>
+                        <input type="password" name="password_confirmation" id="accConfPass" class="form-control form-control-sm" minlength="8">
+                    </div>
+                </div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-info btn-sm font-weight-bold px-4">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap4.min.js"></script>
@@ -274,10 +312,54 @@
     $(document).ready(function () {
         if (typeof feather !== 'undefined') feather.replace();
 
+        $(document).on('click', '.btn-toggle-sidebar', function () {
+            if (window.innerWidth <= 768) {
+                $('.sidebar').toggleClass('mobile-open');
+                $('.sidebar-backdrop').toggleClass('show');
+            } else {
+                window.micoToggleSidebar();
+            }
+        });
+
         // Mobile sidebar close on backdrop click
         $(document).on('click', '.sidebar-backdrop', function () {
             $('.sidebar').removeClass('mobile-open');
             $(this).removeClass('show');
+        });
+
+        // User avatar dropdown toggle
+        $('#btnUserMenu').on('click', function (e) {
+            e.stopPropagation();
+            $('#userProfileMenu').toggle();
+        });
+        $(document).on('click', function (e) {
+            if (!$(e.target).closest('#userMenuWrapper').length) {
+                $('#userProfileMenu').hide();
+            }
+        });
+        $('#btnOpenAccountModal').on('click', function () {
+            $('#userProfileMenu').hide();
+            $('#accCurPass, #accNewPass, #accConfPass').val('');
+            $('#accountModal').modal('show');
+        });
+        $('#accountForm').on('submit', function (e) {
+            e.preventDefault();
+            $.ajax({
+                url: "{{ route('account.update') }}",
+                type: 'POST',
+                data: $(this).serialize(),
+                headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'), 'Accept': 'application/json' },
+                success: function (res) {
+                    $('#accountModal').modal('hide');
+                    $('#navUserInitials, #menuUserInitials').text(res.initials);
+                    $('#menuUserName').text(res.name);
+                    Swal.fire({ icon: 'success', title: 'Updated', text: res.message, timer: 1500, showConfirmButton: false });
+                },
+                error: function (xhr) {
+                    var msg = (xhr.responseJSON && xhr.responseJSON.message) || 'Could not update account.';
+                    Swal.fire({ icon: 'error', title: 'Error', text: msg });
+                }
+            });
         });
     });
 </script>

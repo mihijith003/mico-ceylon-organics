@@ -2,6 +2,8 @@
 @section('title', 'Edit ' . $order->production_number)
 
 @section('content')
+@include('layouts.production_navbar')
+
 <div class="page-header d-flex align-items-center justify-content-between">
     <div>
         <h1><i class="fas fa-industry mr-2 text-info"></i>Edit Production Run</h1>

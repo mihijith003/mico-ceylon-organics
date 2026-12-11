@@ -2,6 +2,8 @@
 @section('title', $batch->batch_no . ' — Stock Batch')
 
 @section('content')
+@include('layouts.stock_navbar')
+
 <div class="page-header d-flex align-items-center justify-content-between">
     <div>
         <h1><i class="fas fa-layer-group mr-2 text-info"></i>{{ $batch->batch_no }}
