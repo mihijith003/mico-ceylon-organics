@@ -2,6 +2,8 @@
 @section('title', 'Daily Fruit Batches')
 
 @section('content')
+@include('layouts.production_navbar')
+
 <div class="page-header d-flex align-items-center justify-content-between">
     <h1><i class="fas fa-calendar-day mr-2 text-info"></i>Daily Fruit Batches</h1>
     <div>
