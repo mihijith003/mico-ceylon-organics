@@ -1,12 +1,9 @@
 @php
     $items = [
         ['label' => 'Dashboard',            'icon' => 'fas fa-tachometer-alt',      'url' => route('master.dashboard'),              'active' => request()->routeIs('master.dashboard')],
-        ['label' => 'Items',                'icon' => 'fas fa-boxes',               'url' => route('master.items.index'),            'active' => request()->routeIs('master.items.*')],
-        ['label' => 'Item Categories',      'icon' => 'fas fa-tags',                'url' => route('master.item-categories.index'),  'active' => request()->routeIs('master.item-categories.*')],
+        ['label' => 'Master Files',         'icon' => 'fas fa-database',            'url' => route('master.items.index'),            'active' => request()->routeIs(['master.items.*', 'master.item-categories.*', 'master.uoms.*', 'master.storage-locations.*', 'master.inspection-checklist.*'])],
         ['label' => 'Suppliers',            'icon' => 'fas fa-truck',               'url' => route('master.suppliers.index'),        'active' => request()->routeIs('master.suppliers.*')],
         ['label' => 'Customers',            'icon' => 'fas fa-users',               'url' => route('master.customers.index'),        'active' => request()->routeIs('master.customers.*')],
-        ['label' => 'UOM',                  'icon' => 'fas fa-ruler',               'url' => route('master.uoms.index'),             'active' => request()->routeIs('master.uoms.*')],
-        ['label' => 'Storage Locations',    'icon' => 'fas fa-warehouse',           'url' => route('master.storage-locations.index'),'active' => request()->routeIs('master.storage-locations.*')],
         ['label' => 'Purchase Orders',      'icon' => 'fas fa-file-invoice-dollar', 'url' => route('purchase-orders.index'),         'active' => request()->routeIs('purchase-orders.*')],
         ['label' => 'Goods Received (GRN)', 'icon' => 'fas fa-truck-loading',       'url' => route('grns.index'),                    'active' => request()->routeIs('grns.*')],
         ['label' => 'Vehicle Inspections',  'icon' => 'fas fa-clipboard-list',      'url' => route('vehicle-inspections.index'),     'active' => request()->routeIs('vehicle-inspections.*')],
