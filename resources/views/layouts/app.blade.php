@@ -113,7 +113,7 @@
             justify-content: center; background: #fff; cursor: pointer;
         }
         .user-profile-menu {
-            position: absolute; right: 0; top: 50px; width: 220px; background: #fff;
+            position: absolute; right: 0; top: 50px; width: 260px; background: #fff;
             border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,.15); z-index: 1050; overflow: hidden;
         }
 
@@ -222,18 +222,18 @@
                         <div id="menuUserInitials" style="width: 44px; height: 44px; border-radius: 50%; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: bold; margin: 0 auto 6px;">
                             {{ strtoupper(substr(auth()->user()->name ?? 'U', 0, 2)) }}
                         </div>
-                        <div id="menuUserName" style="font-weight: 700; color: #1e293b; font-size: 13px;">{{ auth()->user()->name ?? 'User' }}</div>
-                        <div style="font-size: 11px; color: #64748b;">{{ auth()->user()->getRoleNames()->first() ?? '' }}</div>
+                        <div id="menuUserName" style="font-weight: 700; color: #1e293b; font-size: 16px;">{{ auth()->user()->name ?? 'User' }}</div>
+                        <div style="font-size: 13px; color: #64748b;">{{ auth()->user()->getRoleNames()->first() ?? '' }}</div>
                     </div>
                     <div style="padding: 8px;">
                         <button type="button" id="btnOpenAccountModal"
-                                style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 13px; color: #1e293b; width: 100%; border: none; background: transparent; border-radius: 6px; cursor: pointer;"
+                                style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; font-size: 15px; color: #1e293b; width: 100%; border: none; background: transparent; border-radius: 6px; cursor: pointer; text-align: left; white-space: nowrap;"
                                 onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='transparent'">
                             <i class="fas fa-user-cog text-info"></i> Change Name / Password
                         </button>
                         <form method="POST" action="{{ route('logout') }}" style="margin: 0;">
                             @csrf
-                            <button type="submit" style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 13px; color: #ef4444; width: 100%; border: none; background: transparent; border-radius: 6px; cursor: pointer;"
+                            <button type="submit" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; font-size: 15px; color: #ef4444; width: 100%; border: none; background: transparent; border-radius: 6px; cursor: pointer; text-align: left; white-space: nowrap;"
                                     onmouseover="this.style.background='#fee2e2'" onmouseout="this.style.background='transparent'">
                                 <i class="fas fa-sign-out-alt"></i> Logout
                             </button>
