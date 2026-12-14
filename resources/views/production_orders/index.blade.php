@@ -2,6 +2,8 @@
 @section('title', 'Production & Costing')
 
 @section('content')
+@include('layouts.production_navbar')
+
 <div class="page-header d-flex align-items-center justify-content-between">
     <h1><i class="fas fa-industry mr-2 text-info"></i>Production &amp; Costing</h1>
     <a href="{{ route('production-orders.create') }}" class="btn btn-info btn-sm px-3 font-weight-bold shadow-sm">

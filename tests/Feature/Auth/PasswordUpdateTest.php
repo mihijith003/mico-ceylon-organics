@@ -48,4 +48,33 @@ class PasswordUpdateTest extends TestCase
             ->assertSessionHasErrorsIn('updatePassword', 'current_password')
             ->assertRedirect('/profile');
     }
+
+    public function test_user_can_update_name_and_password_via_account_modal(): void
+    {
+        $user = User::factory()->create(['name' => 'Old Name']);
+
+        // Update name only
+        $this->actingAs($user)->postJson(route('account.update'), ['name' => 'New Name'])
+            ->assertOk()
+            ->assertJsonPath('name', 'New Name')
+            ->assertJsonPath('initials', 'NE');
+        $this->assertSame('New Name', $user->fresh()->name);
+
+        // Wrong current password rejected
+        $this->actingAs($user)->postJson(route('account.update'), [
+            'name'                  => 'New Name',
+            'current_password'      => 'wrong',
+            'password'              => 'new-password123',
+            'password_confirmation' => 'new-password123',
+        ])->assertStatus(422);
+
+        // Valid current password updates password
+        $this->actingAs($user)->postJson(route('account.update'), [
+            'name'                  => 'New Name',
+            'current_password'      => 'password',
+            'password'              => 'new-password123',
+            'password_confirmation' => 'new-password123',
+        ])->assertOk();
+        $this->assertTrue(Hash::check('new-password123', $user->fresh()->password));
+    }
 }

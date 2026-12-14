@@ -2,6 +2,8 @@
 @section('title', 'Stock Batches')
 
 @section('content')
+@include('layouts.stock_navbar')
+
 <div class="page-header d-flex align-items-center justify-content-between">
     <h1><i class="fas fa-layer-group mr-2 text-info"></i>Stock Batches</h1>
     <a href="{{ route('stock.index') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-boxes mr-1"></i> Current Stock</a>

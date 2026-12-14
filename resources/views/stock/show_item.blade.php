@@ -2,6 +2,8 @@
 @section('title', $item->item_code . ' — Item Stock')
 
 @section('content')
+@include('layouts.stock_navbar')
+
 <div class="page-header d-flex align-items-center justify-content-between">
     <div>
         <h1><i class="fas fa-boxes mr-2 text-info"></i>{{ $item->name }}</h1>

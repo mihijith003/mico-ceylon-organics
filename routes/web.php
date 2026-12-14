@@ -20,6 +20,7 @@ use App\Http\Controllers\DailyFruitBatchController;
 use App\Http\Controllers\ProductionOrderController;
 use App\Http\Controllers\VehicleInspectionChecklistController;
 use App\Http\Controllers\VehicleInspectionController;
+use App\Http\Controllers\ProfileController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -171,6 +172,10 @@ Route::middleware(['auth', 'role:Supplier'])->group(function () {
 // -- Customer portal --
 Route::middleware(['auth', 'role:Customer'])->group(function () {
     Route::get('/customer/dashboard', [CustomerPortalController::class, 'index'])->name('customer.dashboard');
+});
+
+Route::middleware(['auth'])->group(function () {
+    Route::post('/account/update', [ProfileController::class, 'updateAccount'])->name('account.update');
 });
 
 require __DIR__ . '/auth.php';
