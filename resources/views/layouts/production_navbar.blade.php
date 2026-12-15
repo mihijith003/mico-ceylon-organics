@@ -1,8 +1,13 @@
 @php
     $tabs = [
-        ['label' => 'Production & Costing', 'route' => 'production-orders.index', 'match' => 'production-orders.*'],
-        ['label' => 'Daily Fruit Batches',  'route' => 'daily-batches.index',     'match' => 'daily-batches.*'],
+        ['label' => 'Sales Orders',         'route' => 'sales-orders.index',      'match' => 'sales-orders.*',       'admin' => true],
+        ['label' => 'Production Orders',    'route' => 'production.orders.index', 'match' => 'production.orders.*',  'admin' => true],
+        ['label' => 'Batches',              'route' => 'production.batches.index', 'match' => 'production.batches.*', 'admin' => false],
+        ['label' => 'Costing Orders',       'route' => 'production-orders.index', 'match' => 'production-orders.*',  'admin' => true],
+        ['label' => 'Daily Fruit Batches',  'route' => 'daily-batches.index',     'match' => 'daily-batches.*',      'admin' => true],
     ];
+    $isAdmin = auth()->user()?->hasRole('Admin');
+    $tabs = array_filter($tabs, fn ($t) => $isAdmin || ! $t['admin']);
 @endphp
 <div style="white-space: nowrap; overflow-x: auto; flex-wrap: nowrap !important; border-bottom: 1px solid #e2e8f0; padding: 0 4px; margin-bottom: 16px;">
     @foreach($tabs as $tab)

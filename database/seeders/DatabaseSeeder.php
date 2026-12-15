@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
             RolePermissionSeeder::class,
             AdminSeeder::class,
             VehicleInspectionChecklistSeeder::class,
+            ProductionModuleSeeder::class,
         ]);
     }
 }
