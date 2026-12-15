@@ -3,14 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProductionReasonRequest;
+use App\Models\CutShape;
+use App\Models\Employee;
 use App\Models\ProductionBatch;
+use App\Services\CuttingService;
 use App\Services\RawIssueService;
 use Illuminate\Http\Request;
 use Spatie\Activitylog\Models\Activity;
 
 class ProductionBatchController extends Controller
 {
-    public function __construct(private RawIssueService $raw)
+    public function __construct(private RawIssueService $raw, private CuttingService $cuttingService)
     {
         $this->middleware(['auth', 'role:Admin|Production Staff']);
         // Issuing and cancelling touch stock: Admin only.
@@ -73,14 +76,23 @@ class ProductionBatchController extends Controller
         $batch->load([
             'productionOrder.item', 'productionOrder.rawItem', 'productionOrder.salesOrder.customer',
             'rawIssues.stockBatch.grn.purchaseOrder.supplier', 'rawIssues.stockBatch.storageLocation',
+            'cuttingLogs' => fn ($q) => $q->orderBy('id'), 'cuttingLogs.cutShape', 'cuttingLogs.cutter', 'cuttingLogs.peeler',
         ]);
+
+        $canCut = in_array($batch->status, ['raw_issued', 'cutting', 'drying'], true);
+        $cutting = [
+            'left'      => $this->cuttingService->rawLeft($batch),
+            'employees' => $canCut ? Employee::where('status', true)->orderBy('name')->get(['id', 'name', 'designation']) : collect(),
+            'shapes'    => $canCut ? CutShape::where('status', true)->orderBy('name')->get(['id', 'name']) : collect(),
+            'can'       => $canCut,
+        ];
 
         $preview = $batch->status === 'planned' ? $this->raw->preview($batch) : null;
         $showCost = $request->user()->hasRole('Admin');
         $activities = Activity::where('subject_type', ProductionBatch::class)->where('subject_id', $batch->id)
             ->with('causer')->latest()->limit(10)->get();
 
-        return view('production.batches.show', compact('batch', 'preview', 'showCost', 'activities'));
+        return view('production.batches.show', compact('batch', 'preview', 'showCost', 'activities', 'cutting'));
     }
 
     public function issueRaw(Request $request, ProductionBatch $batch)

@@ -2,7 +2,7 @@
 
 Sales Orders → Production Orders → Batches → Cutting → Drying → Temperature Monitoring
 
-**Status: approved 2026-12-15 with all recommendations in section 9. Phases A, B and C built; D–F not started.**
+**Status: approved 2026-12-15 with all recommendations in section 9. Phases A–D built; E–F not started.**
 
 Decisions: keep the costing module · no Opening Stock screen · Production Staff as in section 5 · `Asia/Colombo` · batch cap counts completed batches by actual quantity · production limited to KG products (source fruit and yield required on every finished product).
 

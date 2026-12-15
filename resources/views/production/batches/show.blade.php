@@ -109,7 +109,9 @@
             </div>
         </div>
 
-        @foreach([['2. Cutting', 'Cutting logs are recorded here in the next phase.'], ['3. Drying', 'Dryer loading and temperature logs are recorded here in a later phase.'], ['4. Completion', 'The actual dried quantity and finished stock are recorded here in a later phase.']] as [$title, $note])
+        @include('production.batches._cutting')
+
+        @foreach([['3. Drying', 'Dryer loading and temperature logs are recorded here in a later phase.'], ['4. Completion', 'The actual dried quantity and finished stock are recorded here in a later phase.']] as [$title, $note])
             <div class="card shadow-sm border-0 mb-3">
                 <div class="card-header py-2 bg-transparent border-bottom"><h6 class="mb-0 font-weight-bold">{{ $title }}</h6></div>
                 <div class="card-body small text-muted">{{ $note }}</div>
@@ -155,9 +157,10 @@ $(function () {
         var errors = xhr.responseJSON && xhr.responseJSON.errors;
         Swal.fire({ icon: 'error', title: 'Not allowed', text: errors ? Object.values(errors)[0][0] : ((xhr.responseJSON && xhr.responseJSON.message) || 'Request failed.') });
     }
-    function send(action, data) {
+    function send(action, data) { sendTo(base + '/' + action, 'POST', data); }
+    function sendTo(url, method, data) {
         $.ajax({
-            url: base + '/' + action, type: 'POST', data: data || {}, headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+            url: url, type: method, data: data || {}, headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
             success: function (res) {
                 Swal.fire({ icon: 'success', title: 'Done', text: res.message, timer: 1200, showConfirmButton: false });
                 setTimeout(function () { location.reload(); }, 1300);
@@ -165,6 +168,8 @@ $(function () {
             error: fail
         });
     }
+
+    @include('production.batches._cutting_js')
 
     $('#btnIssue').on('click', function () {
         Swal.fire({ title: 'Issue raw fruit?', text: 'Stock is deducted now, oldest expiry first.', icon: 'question', showCancelButton: true, confirmButtonColor: '#28a745', confirmButtonText: 'Issue' })

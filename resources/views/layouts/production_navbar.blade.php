@@ -3,6 +3,7 @@
         ['label' => 'Sales Orders',         'route' => 'sales-orders.index',      'match' => 'sales-orders.*',       'admin' => true],
         ['label' => 'Production Orders',    'route' => 'production.orders.index', 'match' => 'production.orders.*',  'admin' => true],
         ['label' => 'Batches',              'route' => 'production.batches.index', 'match' => 'production.batches.*', 'admin' => false],
+        ['label' => 'Cutting',              'route' => 'production.cutting.index', 'match' => 'production.cutting.*', 'admin' => false],
         ['label' => 'Costing Orders',       'route' => 'production-orders.index', 'match' => 'production-orders.*',  'admin' => true],
         ['label' => 'Daily Fruit Batches',  'route' => 'daily-batches.index',     'match' => 'daily-batches.*',      'admin' => true],
     ];

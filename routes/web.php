@@ -27,6 +27,7 @@ use App\Http\Controllers\DryerController;
 use App\Http\Controllers\SalesOrderController;
 use App\Http\Controllers\SalesProductionOrderController;
 use App\Http\Controllers\ProductionBatchController;
+use App\Http\Controllers\CuttingLogController;
 use App\Http\Controllers\CustomerOrderController;
 
 Route::get('/', function () {
@@ -218,6 +219,12 @@ Route::middleware(['auth', 'role:Admin|Production Staff'])->group(function () {
     Route::get ('/production/batches',          [ProductionBatchController::class, 'index']  )->name('production.batches.index');
     Route::post('/production/batches/data',     [ProductionBatchController::class, 'getData'])->name('production.batches.data');
     Route::get ('/production/batches/{batch}',  [ProductionBatchController::class, 'show']   )->name('production.batches.show');
+
+    Route::get ('/production/cutting',                [CuttingLogController::class, 'index']  )->name('production.cutting.index');
+    Route::post('/production/cutting/data',           [CuttingLogController::class, 'getData'])->name('production.cutting.data');
+    Route::post('/production/batches/{batch}/cutting',[CuttingLogController::class, 'start']  )->name('production.cutting.start');
+    Route::post('/production/cutting/{log}/finish',   [CuttingLogController::class, 'finish'] )->name('production.cutting.finish');
+    Route::put ('/production/cutting/{log}/times',    [CuttingLogController::class, 'correct'])->name('production.cutting.correct');
 });
 
 // -- Supplier portal --
