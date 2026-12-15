@@ -74,6 +74,7 @@
                                 name="shelf_life_days" value="{{ old('shelf_life_days') }}" min="0">
                             @error('shelf_life_days')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
+                        @include('items._production_fields')
                         <div class="col-12 mb-3">
                             <label class="small font-weight-bold">Description</label>
                             <textarea class="form-control form-control-sm @error('description') is-invalid @enderror"

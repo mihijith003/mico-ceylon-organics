@@ -29,15 +29,7 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        $user = $request->user();
-        if ($user->hasRole('Supplier')) {
-            return redirect()->intended(route('supplier.dashboard'));
-        }
-        if ($user->hasRole('Customer')) {
-            return redirect()->intended(route('customer.dashboard'));
-        }
-
-        return redirect()->intended(route('master.dashboard'));
+        return redirect()->intended(route($request->user()->homeRoute()));
     }
 
     /**

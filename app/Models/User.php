@@ -36,6 +36,17 @@ class User extends Authenticatable
             ->setDescriptionForEvent(fn(string $e) => "User '{$this->name}' has been {$e}");
     }
 
+    /** Where this user lands after signing in. */
+    public function homeRoute(): string
+    {
+        return match (true) {
+            $this->hasRole('Supplier')         => 'supplier.dashboard',
+            $this->hasRole('Customer')         => 'customer.dashboard',
+            $this->hasRole('Production Staff') => 'production.home',
+            default                            => 'master.dashboard',
+        };
+    }
+
     public function supplier()
     {
         return $this->belongsTo(Supplier::class);

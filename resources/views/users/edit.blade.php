@@ -54,6 +54,7 @@
                             <option value="Admin" {{ old('role', $currentRole) == 'Admin' ? 'selected' : '' }}>Admin</option>
                             <option value="Supplier" {{ old('role', $currentRole) == 'Supplier' ? 'selected' : '' }}>Supplier</option>
                             <option value="Customer" {{ old('role', $currentRole) == 'Customer' ? 'selected' : '' }}>Customer</option>
+                            <option value="Production Staff" {{ old('role', $currentRole) == 'Production Staff' ? 'selected' : '' }}>Production Staff</option>
                         </select>
                         @error('role')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
@@ -70,7 +71,7 @@
                         @error('supplier_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                     <div class="mb-3 d-none" id="customerLinkGroup">
-                        <label class="small font-weight-bold">Link to Customer</label>
+                        <label class="small font-weight-bold">Link to Customer <span class="text-danger">*</span></label>
                         <select class="form-control form-control-sm @error('customer_id') is-invalid @enderror" name="customer_id">
                             <option value="">— None —</option>
                             @foreach($customers as $c)
@@ -100,6 +101,7 @@ $('#roleSelect').on('change', function () {
     var v = $(this).val();
     $('#supplierLinkGroup').toggleClass('d-none', v !== 'Supplier');
     $('#customerLinkGroup').toggleClass('d-none', v !== 'Customer');
+    $('#customerLinkGroup select').prop('required', v === 'Customer');
 }).trigger('change');
 </script>
 @endpush
