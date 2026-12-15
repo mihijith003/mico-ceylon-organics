@@ -111,12 +111,7 @@
 
         @include('production.batches._cutting')
 
-        @foreach([['3. Drying', 'Dryer loading and temperature logs are recorded here in a later phase.'], ['4. Completion', 'The actual dried quantity and finished stock are recorded here in a later phase.']] as [$title, $note])
-            <div class="card shadow-sm border-0 mb-3">
-                <div class="card-header py-2 bg-transparent border-bottom"><h6 class="mb-0 font-weight-bold">{{ $title }}</h6></div>
-                <div class="card-body small text-muted">{{ $note }}</div>
-            </div>
-        @endforeach
+        @include('production.batches._drying')
 
         <div class="card shadow-sm border-0 mb-3">
             <div class="card-header py-2 bg-transparent border-bottom"><h6 class="mb-0 font-weight-bold">Recent Activity</h6></div>
@@ -170,6 +165,7 @@ $(function () {
     }
 
     @include('production.batches._cutting_js')
+    @include('production.batches._drying_js')
 
     $('#btnIssue').on('click', function () {
         Swal.fire({ title: 'Issue raw fruit?', text: 'Stock is deducted now, oldest expiry first.', icon: 'question', showCancelButton: true, confirmButtonColor: '#28a745', confirmButtonText: 'Issue' })

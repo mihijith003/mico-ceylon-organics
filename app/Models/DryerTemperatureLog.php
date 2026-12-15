@@ -21,6 +21,13 @@ class DryerTemperatureLog extends Model
         'is_out_of_range' => 'boolean',
     ];
 
+    /** Readings are never edited or removed; a mistake is fixed with a new reading and a note. */
+    protected static function booted(): void
+    {
+        static::updating(fn () => throw new \LogicException('Temperature readings cannot be changed.'));
+        static::deleting(fn () => throw new \LogicException('Temperature readings cannot be deleted.'));
+    }
+
     public function dryingRun()
     {
         return $this->belongsTo(DryingRun::class);

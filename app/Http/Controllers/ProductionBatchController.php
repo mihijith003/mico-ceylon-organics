@@ -6,18 +6,24 @@ use App\Http\Requests\ProductionReasonRequest;
 use App\Models\CutShape;
 use App\Models\Employee;
 use App\Models\ProductionBatch;
+use App\Http\Requests\CompleteBatchRequest;
+use App\Models\Dryer;
+use App\Models\StorageLocation;
+use App\Services\BatchCompletionService;
 use App\Services\CuttingService;
+use App\Services\DryingService;
+use App\Services\TemperatureService;
 use App\Services\RawIssueService;
 use Illuminate\Http\Request;
 use Spatie\Activitylog\Models\Activity;
 
 class ProductionBatchController extends Controller
 {
-    public function __construct(private RawIssueService $raw, private CuttingService $cuttingService)
+    public function __construct(private RawIssueService $raw, private CuttingService $cuttingService, private DryingService $drying, private BatchCompletionService $completion)
     {
         $this->middleware(['auth', 'role:Admin|Production Staff']);
         // Issuing and cancelling touch stock: Admin only.
-        $this->middleware('role:Admin')->only(['issueRaw', 'cancel']);
+        $this->middleware('role:Admin')->only(['issueRaw', 'cancel', 'complete']);
     }
 
     public function index()
@@ -87,17 +93,44 @@ class ProductionBatchController extends Controller
             'can'       => $canCut,
         ];
 
+        $batch->load(['dryingRuns' => fn ($q) => $q->orderBy('id'), 'dryingRuns.dryer', 'dryingRuns.loadedBy', 'dryingRuns.unloadedBy', 'finishedStockBatch']);
+        $batch->dryingRuns->each->loadCount(['temperatureLogs', 'temperatureLogs as out_of_range_count' => fn ($q) => $q->where('is_out_of_range', true)]);
+
+        $canDry = in_array($batch->status, ['cutting', 'drying'], true);
+        $toLoad = $this->drying->availableToLoad($batch);
+        $drying = [
+            'can'       => $canDry,
+            'to_load'   => $toLoad,
+            'dryers'    => $canDry ? Dryer::where('is_active', true)->where('status', 'available')->whereDoesntHave('openRun')->orderBy('dryer_code')->get(['id', 'dryer_code', 'name', 'capacity_kg']) : collect(),
+            'standing'  => $batch->dryingRuns->where('status', 'running')->mapWithKeys(fn ($r) => [$r->id => app(TemperatureService::class)->standing($r)]),
+        ];
+        $blocker = $this->completion->blocker($batch);
+        $completion = [
+            'blocker'   => $blocker,
+            'suggested' => $this->completion->suggestedQty($batch),
+            'locations' => $blocker === null ? StorageLocation::where('status', true)->where('type', 'finished_goods')->orderBy('name')->get(['id', 'name']) : collect(),
+            'raw_cost'  => round((float) $batch->rawIssues->sum(fn ($i) => (float) $i->qty * (float) $i->unit_cost), 2),
+        ];
+        if ($drying['can'] || $batch->dryingRuns->isNotEmpty()) {
+            $cutting['employees'] = $cutting['employees']->isNotEmpty() ? $cutting['employees'] : Employee::where('status', true)->orderBy('name')->get(['id', 'name', 'designation']);
+        }
+
         $preview = $batch->status === 'planned' ? $this->raw->preview($batch) : null;
         $showCost = $request->user()->hasRole('Admin');
         $activities = Activity::where('subject_type', ProductionBatch::class)->where('subject_id', $batch->id)
             ->with('causer')->latest()->limit(10)->get();
 
-        return view('production.batches.show', compact('batch', 'preview', 'showCost', 'activities', 'cutting'));
+        return view('production.batches.show', compact('batch', 'preview', 'showCost', 'activities', 'cutting', 'drying', 'completion'));
     }
 
     public function issueRaw(Request $request, ProductionBatch $batch)
     {
         return $this->respondToAction(fn () => $this->raw->issue($batch, $request->user()), 'Raw fruit issued.');
+    }
+
+    public function complete(CompleteBatchRequest $request, ProductionBatch $batch)
+    {
+        return $this->respondToAction(fn () => $this->completion->complete($batch, $request->validated(), $request->user()), "{$batch->batch_no} completed.");
     }
 
     public function cancel(ProductionReasonRequest $request, ProductionBatch $batch)

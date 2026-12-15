@@ -28,6 +28,8 @@ use App\Http\Controllers\SalesOrderController;
 use App\Http\Controllers\SalesProductionOrderController;
 use App\Http\Controllers\ProductionBatchController;
 use App\Http\Controllers\CuttingLogController;
+use App\Http\Controllers\DryingRunController;
+use App\Http\Controllers\TemperatureController;
 use App\Http\Controllers\CustomerOrderController;
 
 Route::get('/', function () {
@@ -200,6 +202,8 @@ Route::middleware(['auth', 'role:Admin'])->group(function () {
     Route::post('/production/orders/{order}/cancel',        [SalesProductionOrderController::class, 'cancel']    )->name('production.orders.cancel');
     Route::post('/production/batches/{batch}/issue-raw',    [ProductionBatchController::class, 'issueRaw']       )->name('production.batches.issue-raw');
     Route::post('/production/batches/{batch}/cancel',       [ProductionBatchController::class, 'cancel']         )->name('production.batches.cancel');
+    Route::post('/production/batches/{batch}/complete',     [ProductionBatchController::class, 'complete']       )->name('production.batches.complete');
+    Route::post('/production/drying/{run}/abort',           [DryingRunController::class, 'abort']                )->name('production.drying.abort');
 
     // Users
     Route::get    ('/master/users',                  [UserController::class, 'index']        )->name('master.users.index');
@@ -225,6 +229,14 @@ Route::middleware(['auth', 'role:Admin|Production Staff'])->group(function () {
     Route::post('/production/batches/{batch}/cutting',[CuttingLogController::class, 'start']  )->name('production.cutting.start');
     Route::post('/production/cutting/{log}/finish',   [CuttingLogController::class, 'finish'] )->name('production.cutting.finish');
     Route::put ('/production/cutting/{log}/times',    [CuttingLogController::class, 'correct'])->name('production.cutting.correct');
+
+    Route::get ('/production/drying',                 [DryingRunController::class, 'index']   )->name('production.drying.index');
+    Route::post('/production/drying/data',            [DryingRunController::class, 'getData'] )->name('production.drying.data');
+    Route::post('/production/batches/{batch}/drying', [DryingRunController::class, 'load']     )->name('production.drying.load');
+    Route::post('/production/drying/{run}/unload',    [DryingRunController::class, 'unload']  )->name('production.drying.unload');
+
+    Route::get ('/production/temperature',            [TemperatureController::class, 'index'] )->name('production.temperature.index');
+    Route::post('/production/temperature',            [TemperatureController::class, 'store'] )->name('production.temperature.store');
 });
 
 // -- Supplier portal --
