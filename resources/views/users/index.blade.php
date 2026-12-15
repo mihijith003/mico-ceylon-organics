@@ -20,6 +20,7 @@
                     <option value="Admin">Admin</option>
                     <option value="Supplier">Supplier</option>
                     <option value="Customer">Customer</option>
+                    <option value="Production Staff">Production Staff</option>
                 </select>
             </div>
             <div class="col-md-3">
@@ -85,6 +86,9 @@ $(document).ready(function () {
                     success: function (res) {
                         Swal.fire({ icon: res.success ? 'success' : 'error', title: res.success ? 'Done' : 'Cannot deactivate', text: res.message, timer: res.success ? 1500 : undefined, showConfirmButton: !res.success });
                         if (res.success) table.draw(false);
+                    },
+                    error: function (xhr) {
+                        Swal.fire({ icon: 'error', title: 'Cannot deactivate', text: (xhr.responseJSON && xhr.responseJSON.message) || 'Request failed.' });
                     }
                 });
             }

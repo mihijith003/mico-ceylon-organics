@@ -57,6 +57,21 @@
                         <small class="text-muted d-block">Shelf Life</small>
                         <span>{{ $item->shelf_life_days ? $item->shelf_life_days . ' days' : '—' }}</span>
                     </div>
+                    @if($item->item_type === 'finished_product')
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted d-block">Source Fruit</small>
+                        <span>{{ $item->sourceItem?->name ?? '—' }}</span>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted d-block">Yield Ratio</small>
+                        <span>{{ $item->yield_ratio ? (float) $item->yield_ratio . ' kg raw per 1 kg' : '—' }}</span>
+                    </div>
+                    @unless($item->isProducible())
+                    <div class="col-12 mb-3">
+                        <div class="alert alert-warning py-2 px-3 small mb-0">This product cannot be produced yet: it needs a source fruit, a yield ratio and the unit KG.</div>
+                    </div>
+                    @endunless
+                    @endif
                     @if($item->description)
                     <div class="col-12 mb-3">
                         <small class="text-muted d-block">Description</small>

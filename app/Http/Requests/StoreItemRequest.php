@@ -3,10 +3,19 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreItemRequest extends FormRequest
 {
     public function authorize(): bool { return true; }
+
+    public function messages(): array
+    {
+        return [
+            'source_item_id.required_if' => 'Choose the source fruit for a finished product.',
+            'yield_ratio.required_if'    => 'Enter the yield ratio for a finished product.',
+        ];
+    }
 
     public function rules(): array
     {
@@ -21,6 +30,9 @@ class StoreItemRequest extends FormRequest
             'shelf_life_days'  => 'nullable|integer|min:1',
             'standard_cost'    => 'nullable|numeric|min:0',
             'selling_price'    => 'nullable|numeric|min:0',
+            'source_item_id'   => ['nullable', 'required_if:item_type,finished_product',
+                Rule::exists('items', 'id')->where('item_type', 'raw_fruit')->whereNull('deleted_at')],
+            'yield_ratio'      => 'nullable|required_if:item_type,finished_product|numeric|gt:0|max:99999',
         ];
     }
 }

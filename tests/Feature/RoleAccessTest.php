@@ -39,6 +39,9 @@ class RoleAccessTest extends TestCase
         '/master/inspection-checklist',
         '/vehicle-inspections',
         '/vehicle-inspections/create',
+        '/master/employees',
+        '/master/cut-shapes',
+        '/master/dryers',
     ];
 
     protected function setUp(): void

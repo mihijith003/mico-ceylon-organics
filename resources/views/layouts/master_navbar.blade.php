@@ -7,6 +7,9 @@
         ['label' => 'UOM',               'route' => 'master.uoms.index',            'match' => 'master.uoms.*'],
         ['label' => 'Storage Locations',   'route' => 'master.storage-locations.index',   'match' => 'master.storage-locations.*'],
         ['label' => 'Inspection Checklist','route' => 'master.inspection-checklist.index','match' => 'master.inspection-checklist.*'],
+        ['label' => 'Employees',           'route' => 'master.employees.index',           'match' => 'master.employees.*'],
+        ['label' => 'Cut Shapes',          'route' => 'master.cut-shapes.index',          'match' => 'master.cut-shapes.*'],
+        ['label' => 'Dryers',              'route' => 'master.dryers.index',              'match' => 'master.dryers.*'],
         ['label' => 'Users',               'route' => 'master.users.index',               'match' => 'master.users.*'],
     ];
 @endphp

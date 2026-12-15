@@ -94,13 +94,15 @@ class ItemController extends Controller
     {
         $categories = ItemCategory::where('status', true)->orderBy('name')->get();
         $uoms       = Uom::where('status', true)->orderBy('code')->get();
-        return view('items.create', compact('categories', 'uoms'));
+        $rawFruits  = Item::where('item_type', 'raw_fruit')->where('status', true)->orderBy('name')->get(['id', 'item_code', 'name']);
+
+        return view('items.create', compact('categories', 'uoms', 'rawFruits'));
     }
 
     public function store(StoreItemRequest $request)
     {
         $item = Item::create(array_merge(
-            $request->validated(),
+            $this->productionFields($request->validated()),
             ['item_code' => CodeGenerator::next('ITM')]
         ));
 
@@ -110,7 +112,7 @@ class ItemController extends Controller
 
     public function show($id)
     {
-        $item = Item::with(['category', 'uom', 'suppliers'])->findOrFail($id);
+        $item = Item::with(['category', 'uom', 'suppliers', 'sourceItem'])->findOrFail($id);
         return view('items.show', compact('item'));
     }
 
@@ -119,15 +121,32 @@ class ItemController extends Controller
         $item       = Item::findOrFail($id);
         $categories = ItemCategory::where('status', true)->orderBy('name')->get();
         $uoms       = Uom::where('status', true)->orderBy('code')->get();
-        return view('items.edit', compact('item', 'categories', 'uoms'));
+        // Keep the current source fruit selectable even if it has since been deactivated.
+        $rawFruits  = Item::where('item_type', 'raw_fruit')
+            ->where('id', '!=', $item->id)
+            ->where(fn ($q) => $q->where('status', true)->orWhere('id', $item->source_item_id))
+            ->orderBy('name')->get(['id', 'item_code', 'name']);
+
+        return view('items.edit', compact('item', 'categories', 'uoms', 'rawFruits'));
     }
 
     public function update(UpdateItemRequest $request, $id)
     {
-        Item::findOrFail($id)->update($request->validated());
+        Item::findOrFail($id)->update($this->productionFields($request->validated()));
 
         return redirect()->route('master.items.show', $id)
             ->with('success', 'Item updated successfully.');
+    }
+
+    /** Source fruit and yield only mean something on finished products. */
+    private function productionFields(array $data): array
+    {
+        if ($data['item_type'] !== 'finished_product') {
+            $data['source_item_id'] = null;
+            $data['yield_ratio'] = null;
+        }
+
+        return $data;
     }
 
     public function toggleStatus($id)
@@ -140,6 +159,14 @@ class ItemController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => "Cannot deactivate: this item has {$stock} stock batch/transaction record(s).",
+                ], 422);
+            }
+
+            $derived = $item->derivedProducts()->count();
+            if ($derived > 0) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Cannot deactivate: {$derived} finished product(s) are made from this fruit.",
                 ], 422);
             }
 

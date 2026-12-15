@@ -21,6 +21,16 @@ use App\Http\Controllers\ProductionOrderController;
 use App\Http\Controllers\VehicleInspectionChecklistController;
 use App\Http\Controllers\VehicleInspectionController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\CutShapeController;
+use App\Http\Controllers\DryerController;
+use App\Http\Controllers\SalesOrderController;
+use App\Http\Controllers\SalesProductionOrderController;
+use App\Http\Controllers\ProductionBatchController;
+use App\Http\Controllers\CuttingLogController;
+use App\Http\Controllers\DryingRunController;
+use App\Http\Controllers\TemperatureController;
+use App\Http\Controllers\CustomerOrderController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -155,13 +165,78 @@ Route::middleware(['auth', 'role:Admin'])->group(function () {
     Route::put    ('/vehicle-inspections/{id}',    [VehicleInspectionController::class, 'update'] )->name('vehicle-inspections.update');
     Route::delete ('/vehicle-inspections/{id}',    [VehicleInspectionController::class, 'destroy'])->name('vehicle-inspections.destroy');
 
+    // Production masters
+    foreach ([
+        'employees'  => EmployeeController::class,
+        'cut-shapes' => CutShapeController::class,
+        'dryers'     => DryerController::class,
+    ] as $master => $controller) {
+        Route::get ("/master/{$master}",                  [$controller, 'index']       )->name("master.{$master}.index");
+        Route::post("/master/{$master}/data",             [$controller, 'getData']     )->name("master.{$master}.data");
+        Route::post("/master/{$master}",                  [$controller, 'store']       )->name("master.{$master}.store");
+        Route::get ("/master/{$master}/{id}/edit-data",   [$controller, 'editData']    )->name("master.{$master}.edit-data");
+        Route::put ("/master/{$master}/{id}",             [$controller, 'update']      )->name("master.{$master}.update");
+        Route::post("/master/{$master}/{id}/toggle",      [$controller, 'toggleStatus'])->name("master.{$master}.toggle");
+    }
+
+    // Sales Orders
+    Route::get ('/sales-orders',                         [SalesOrderController::class, 'index']  )->name('sales-orders.index');
+    Route::post('/sales-orders/data',                    [SalesOrderController::class, 'getData'])->name('sales-orders.data');
+    Route::get ('/sales-orders/create',                  [SalesOrderController::class, 'create'] )->name('sales-orders.create');
+    Route::post('/sales-orders',                         [SalesOrderController::class, 'store']  )->name('sales-orders.store');
+    Route::get ('/sales-orders/{salesOrder}',            [SalesOrderController::class, 'show']   )->name('sales-orders.show');
+    Route::get ('/sales-orders/{salesOrder}/edit',       [SalesOrderController::class, 'edit']   )->name('sales-orders.edit');
+    Route::put ('/sales-orders/{salesOrder}',            [SalesOrderController::class, 'update'] )->name('sales-orders.update');
+    Route::post('/sales-orders/{salesOrder}/submit',     [SalesOrderController::class, 'submit'] )->name('sales-orders.submit');
+    Route::post('/sales-orders/{salesOrder}/approve',    [SalesOrderController::class, 'approve'])->name('sales-orders.approve');
+    Route::post('/sales-orders/{salesOrder}/reject',     [SalesOrderController::class, 'reject'] )->name('sales-orders.reject');
+    Route::post('/sales-orders/{salesOrder}/cancel',     [SalesOrderController::class, 'cancel'] )->name('sales-orders.cancel');
+
+    // Production orders (Admin)
+    Route::get ('/production/orders',                       [SalesProductionOrderController::class, 'index']     )->name('production.orders.index');
+    Route::post('/production/orders/data',                  [SalesProductionOrderController::class, 'getData']   )->name('production.orders.data');
+    Route::post('/production/orders',                       [SalesProductionOrderController::class, 'store']     )->name('production.orders.store');
+    Route::get ('/production/orders/{order}',               [SalesProductionOrderController::class, 'show']      )->name('production.orders.show');
+    Route::post('/production/orders/{order}/batches',       [SalesProductionOrderController::class, 'storeBatch'])->name('production.orders.batches.store');
+    Route::post('/production/orders/{order}/close',         [SalesProductionOrderController::class, 'close']     )->name('production.orders.close');
+    Route::post('/production/orders/{order}/cancel',        [SalesProductionOrderController::class, 'cancel']    )->name('production.orders.cancel');
+    Route::post('/production/batches/{batch}/issue-raw',    [ProductionBatchController::class, 'issueRaw']       )->name('production.batches.issue-raw');
+    Route::post('/production/batches/{batch}/cancel',       [ProductionBatchController::class, 'cancel']         )->name('production.batches.cancel');
+    Route::post('/production/batches/{batch}/complete',     [ProductionBatchController::class, 'complete']       )->name('production.batches.complete');
+    Route::post('/production/drying/{run}/abort',           [DryingRunController::class, 'abort']                )->name('production.drying.abort');
+
     // Users
     Route::get    ('/master/users',                  [UserController::class, 'index']        )->name('master.users.index');
+    Route::post   ('/master/users/data',             [UserController::class, 'getData']      )->name('master.users.data');
     Route::get    ('/master/users/create',           [UserController::class, 'create']       )->name('master.users.create');
     Route::post   ('/master/users',                  [UserController::class, 'store']        )->name('master.users.store');
     Route::get    ('/master/users/{id}/edit',        [UserController::class, 'edit']         )->name('master.users.edit');
     Route::put    ('/master/users/{id}',             [UserController::class, 'update']       )->name('master.users.update');
     Route::post   ('/master/users/{id}/toggle',      [UserController::class, 'toggleStatus'] )->name('master.users.toggle');
+});
+
+// -- Production floor --
+Route::middleware(['auth', 'role:Admin|Production Staff'])->group(function () {
+    // Temporary landing page until the floor screens are built.
+    Route::view('/production/home', 'production.home')->name('production.home');
+
+    Route::get ('/production/batches',          [ProductionBatchController::class, 'index']  )->name('production.batches.index');
+    Route::post('/production/batches/data',     [ProductionBatchController::class, 'getData'])->name('production.batches.data');
+    Route::get ('/production/batches/{batch}',  [ProductionBatchController::class, 'show']   )->name('production.batches.show');
+
+    Route::get ('/production/cutting',                [CuttingLogController::class, 'index']  )->name('production.cutting.index');
+    Route::post('/production/cutting/data',           [CuttingLogController::class, 'getData'])->name('production.cutting.data');
+    Route::post('/production/batches/{batch}/cutting',[CuttingLogController::class, 'start']  )->name('production.cutting.start');
+    Route::post('/production/cutting/{log}/finish',   [CuttingLogController::class, 'finish'] )->name('production.cutting.finish');
+    Route::put ('/production/cutting/{log}/times',    [CuttingLogController::class, 'correct'])->name('production.cutting.correct');
+
+    Route::get ('/production/drying',                 [DryingRunController::class, 'index']   )->name('production.drying.index');
+    Route::post('/production/drying/data',            [DryingRunController::class, 'getData'] )->name('production.drying.data');
+    Route::post('/production/batches/{batch}/drying', [DryingRunController::class, 'load']     )->name('production.drying.load');
+    Route::post('/production/drying/{run}/unload',    [DryingRunController::class, 'unload']  )->name('production.drying.unload');
+
+    Route::get ('/production/temperature',            [TemperatureController::class, 'index'] )->name('production.temperature.index');
+    Route::post('/production/temperature',            [TemperatureController::class, 'store'] )->name('production.temperature.store');
 });
 
 // -- Supplier portal --
@@ -172,6 +247,16 @@ Route::middleware(['auth', 'role:Supplier'])->group(function () {
 // -- Customer portal --
 Route::middleware(['auth', 'role:Customer'])->group(function () {
     Route::get('/customer/dashboard', [CustomerPortalController::class, 'index'])->name('customer.dashboard');
+
+    Route::get ('/customer/orders',                      [CustomerOrderController::class, 'index']  )->name('customer.orders.index');
+    Route::post('/customer/orders/data',                 [CustomerOrderController::class, 'getData'])->name('customer.orders.data');
+    Route::get ('/customer/orders/create',               [CustomerOrderController::class, 'create'] )->name('customer.orders.create');
+    Route::post('/customer/orders',                      [CustomerOrderController::class, 'store']  )->name('customer.orders.store');
+    Route::get ('/customer/orders/{salesOrder}',         [CustomerOrderController::class, 'show']   )->name('customer.orders.show');
+    Route::get ('/customer/orders/{salesOrder}/edit',    [CustomerOrderController::class, 'edit']   )->name('customer.orders.edit');
+    Route::put ('/customer/orders/{salesOrder}',         [CustomerOrderController::class, 'update'] )->name('customer.orders.update');
+    Route::post('/customer/orders/{salesOrder}/submit',  [CustomerOrderController::class, 'submit'] )->name('customer.orders.submit');
+    Route::post('/customer/orders/{salesOrder}/cancel',  [CustomerOrderController::class, 'cancel'] )->name('customer.orders.cancel');
 });
 
 Route::middleware(['auth'])->group(function () {

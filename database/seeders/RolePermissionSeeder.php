@@ -14,5 +14,6 @@ class RolePermissionSeeder extends Seeder
         Role::firstOrCreate(['name' => 'Admin',    'guard_name' => 'web']);
         Role::firstOrCreate(['name' => 'Supplier', 'guard_name' => 'web']);
         Role::firstOrCreate(['name' => 'Customer', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'Production Staff', 'guard_name' => 'web']);
     }
 }
