@@ -128,7 +128,7 @@ Route::middleware(['auth', 'role:Admin'])->group(function () {
     Route::get    ('/stock/batches/{id}',      [StockBatchController::class, 'show']           )->name('stock.batches.show');
     Route::get    ('/stock/transactions',      [StockTransactionController::class, 'index']    )->name('stock.transactions.index');
     Route::post   ('/stock/transactions/data', [StockTransactionController::class, 'getData']  )->name('stock.transactions.data');
-
+    Route::get('/stock/print-summary', [StockController::class, 'printSummary'])->name('stock.print-summary');
     // Daily Fruit Batches
     Route::get    ('/daily-batches',               [DailyFruitBatchController::class, 'index']      )->name('daily-batches.index');
     Route::post   ('/daily-batches/data',          [DailyFruitBatchController::class, 'getData']    )->name('daily-batches.data');
