@@ -7,9 +7,16 @@
 @php
     $prd = $batch->productionOrder;
     $isAdmin = auth()->user()->hasRole('Admin');
-    $steps = ['planned' => 'Issue raw fruit', 'raw_issued' => 'Cutting', 'cutting' => 'Drying', 'drying' => 'Complete'];
-    $order = ['planned', 'raw_issued', 'cutting', 'drying', 'completed'];
-    $at = array_search($batch->status, $order);
+    // Where the batch is now: 0 Issue, 1 Cutting, 2 Drying, 3 Grading, 4 Complete, 5 all done.
+    $at = match (true) {
+        $batch->status === 'completed'                                  => 5,
+        $batch->status === 'drying' && $gradingData['finalized']        => 4,
+        $batch->status === 'drying' && $gradingData['blocker'] === null => 3,
+        $batch->status === 'drying'                                     => 2,
+        $batch->status === 'cutting'                                    => 2,
+        $batch->status === 'raw_issued'                                 => 1,
+        default                                                         => 0,
+    };
 @endphp
 
 <div class="page-header d-flex align-items-center justify-content-between">
@@ -35,7 +42,7 @@
 <div class="card shadow-sm border-0 mb-3">
     <div class="card-body py-3">
         <div class="d-flex justify-content-between text-center">
-            @foreach(['Issue raw fruit', 'Cutting', 'Drying', 'Complete'] as $n => $label)
+            @foreach(['Issue raw fruit', 'Cutting', 'Drying', 'Grading', 'Complete'] as $n => $label)
                 @php $state = $at > $n ? 'done' : ($at === $n ? 'now' : 'todo'); @endphp
                 <div style="flex:1">
                     <span class="d-inline-flex align-items-center justify-content-center rounded-circle font-weight-bold {{ $state === 'done' ? 'bg-success text-white' : ($state === 'now' ? 'bg-warning text-dark' : 'bg-light text-muted border') }}" style="width:32px;height:32px">
@@ -113,6 +120,10 @@
 
         @include('production.batches._drying')
 
+        @include('production.batches._grading')
+
+        @include('production.batches._completion')
+
         <div class="card shadow-sm border-0 mb-3">
             <div class="card-header py-2 bg-transparent border-bottom"><h6 class="mb-0 font-weight-bold">Recent Activity</h6></div>
             <div class="card-body p-0">
@@ -166,6 +177,8 @@ $(function () {
 
     @include('production.batches._cutting_js')
     @include('production.batches._drying_js')
+    @include('production.batches._grading_js')
+    @include('production.batches._completion_js')
 
     $('#btnIssue').on('click', function () {
         Swal.fire({ title: 'Issue raw fruit?', text: 'Stock is deducted now, oldest expiry first.', icon: 'question', showCancelButton: true, confirmButtonColor: '#28a745', confirmButtonText: 'Issue' })

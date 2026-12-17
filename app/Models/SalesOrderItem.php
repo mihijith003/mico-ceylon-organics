@@ -10,7 +10,7 @@ class SalesOrderItem extends Model
 {
     use HasFactory, LogsModelActivity;
 
-    protected $fillable = ['sales_order_id', 'item_id', 'uom_id', 'qty_ordered', 'unit_price', 'qty_produced', 'remarks'];
+    protected $fillable = ['sales_order_id', 'item_id', 'uom_id', 'required_grade_id', 'qty_ordered', 'unit_price', 'qty_produced', 'remarks'];
 
     protected $casts = [
         'qty_ordered'  => 'decimal:3',
@@ -26,6 +26,11 @@ class SalesOrderItem extends Model
     public function item()
     {
         return $this->belongsTo(Item::class)->withTrashed();
+    }
+
+    public function requiredGrade()
+    {
+        return $this->belongsTo(Grade::class, 'required_grade_id')->withTrashed();
     }
 
     public function uom()

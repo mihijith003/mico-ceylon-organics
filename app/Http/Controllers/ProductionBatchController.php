@@ -11,7 +11,9 @@ use App\Models\Dryer;
 use App\Models\StorageLocation;
 use App\Services\BatchCompletionService;
 use App\Services\CuttingService;
+use App\Models\Grade;
 use App\Services\DryingService;
+use App\Services\GradingService;
 use App\Services\TemperatureService;
 use App\Services\RawIssueService;
 use Illuminate\Http\Request;
@@ -19,7 +21,7 @@ use Spatie\Activitylog\Models\Activity;
 
 class ProductionBatchController extends Controller
 {
-    public function __construct(private RawIssueService $raw, private CuttingService $cuttingService, private DryingService $drying, private BatchCompletionService $completion)
+    public function __construct(private RawIssueService $raw, private CuttingService $cuttingService, private DryingService $drying, private BatchCompletionService $completion, private GradingService $gradingService)
     {
         $this->middleware(['auth', 'role:Admin|Production Staff']);
         // Issuing and cancelling touch stock: Admin only.
@@ -111,6 +113,19 @@ class ProductionBatchController extends Controller
             'locations' => $blocker === null ? StorageLocation::where('status', true)->where('type', 'finished_goods')->orderBy('name')->get(['id', 'name']) : collect(),
             'raw_cost'  => round((float) $batch->rawIssues->sum(fn ($i) => (float) $i->qty * (float) $i->unit_cost), 2),
         ];
+        $grading = $batch->grading()->with(['lines.grade', 'lines.stockBatch', 'gradedBy'])->first();
+        $gradingBlocker = $batch->status === 'drying' ? $this->gradingService->blocker($batch) : null;
+        $canGrade = $batch->status === 'drying' && $gradingBlocker === null && (! $grading || ! $grading->isFinalized());
+        $gradingData = [
+            'grading'   => $grading,
+            'blocker'   => $gradingBlocker,
+            'can_edit'  => $canGrade,
+            'finalized' => (bool) $grading?->isFinalized(),
+            'grades'    => Grade::where('status', true)->orderBy('sort_order')->orderBy('code')->get(),
+            'employees' => $canGrade ? Employee::where('status', true)->orderBy('name')->get(['id', 'name']) : collect(),
+            'my_employee' => Employee::where('user_id', $request->user()->id)->value('id'),
+            'figures'   => $this->gradingService->figures($batch, $grading),
+        ];
         if ($drying['can'] || $batch->dryingRuns->isNotEmpty()) {
             $cutting['employees'] = $cutting['employees']->isNotEmpty() ? $cutting['employees'] : Employee::where('status', true)->orderBy('name')->get(['id', 'name', 'designation']);
         }
@@ -120,7 +135,7 @@ class ProductionBatchController extends Controller
         $activities = Activity::where('subject_type', ProductionBatch::class)->where('subject_id', $batch->id)
             ->with('causer')->latest()->limit(10)->get();
 
-        return view('production.batches.show', compact('batch', 'preview', 'showCost', 'activities', 'cutting', 'drying', 'completion'));
+        return view('production.batches.show', compact('batch', 'preview', 'showCost', 'activities', 'cutting', 'drying', 'completion', 'gradingData'));
     }
 
     public function issueRaw(Request $request, ProductionBatch $batch)

@@ -25,6 +25,8 @@ class ProductionModuleSeeder extends Seeder
             );
         }
         $this->raiseCounter('SHP', 4);
+
+        $this->call(GradeSeeder::class);
     }
 
     private function raiseCounter(string $prefix, int $atLeast): void

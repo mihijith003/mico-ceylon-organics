@@ -35,6 +35,9 @@ class DryingService
                     ? "Nothing has been cut for {$batch->batch_no} yet."
                     : "{$batch->batch_no} is {$batch->status}; it cannot be loaded into a dryer.");
             }
+            if (\App\Models\BatchGrading::where('production_batch_id', $batch->id)->where('status', 'finalized')->exists()) {
+                throw new RuntimeException("{$batch->batch_no} has a finalized grading. Reopen the grading before loading more fruit.");
+            }
             if (! $dryer->is_active) {
                 throw new RuntimeException("{$dryer->dryer_code} is inactive.");
             }

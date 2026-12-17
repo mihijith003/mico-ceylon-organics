@@ -13,7 +13,7 @@ class StockBatch extends Model
     use HasFactory, SoftDeletes, LogsActivity;
 
     protected $fillable = [
-        'batch_no', 'item_id', 'storage_location_id', 'uom_id', 'grn_id', 'grn_item_id',
+        'batch_no', 'item_id', 'storage_location_id', 'grade_id', 'uom_id', 'grn_id', 'grn_item_id',
         'expiry_date', 'unit_cost', 'qty_on_hand', 'status',
     ];
 
@@ -26,7 +26,7 @@ class StockBatch extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['batch_no', 'item_id', 'storage_location_id', 'expiry_date', 'unit_cost', 'qty_on_hand', 'status'])
+            ->logOnly(['batch_no', 'item_id', 'storage_location_id', 'grade_id', 'expiry_date', 'unit_cost', 'qty_on_hand', 'status'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()
             ->useLogName('stock_batches')
@@ -41,6 +41,11 @@ class StockBatch extends Model
     public function storageLocation()
     {
         return $this->belongsTo(StorageLocation::class)->withTrashed();
+    }
+
+    public function grade()
+    {
+        return $this->belongsTo(Grade::class)->withTrashed();
     }
 
     public function uom()

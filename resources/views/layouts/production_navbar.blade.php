@@ -5,6 +5,7 @@
         ['label' => 'Batches',              'route' => 'production.batches.index', 'match' => 'production.batches.*', 'admin' => false],
         ['label' => 'Cutting',              'route' => 'production.cutting.index', 'match' => 'production.cutting.*', 'admin' => false],
         ['label' => 'Drying',               'route' => 'production.drying.index', 'match' => 'production.drying.*', 'admin' => false],
+        ['label' => 'Grading',              'route' => 'production.gradings.index', 'match' => 'production.gradings.*', 'admin' => false],
         ['label' => 'Temperature Log',      'route' => 'production.temperature.index', 'match' => 'production.temperature.*', 'admin' => false],
         ['label' => 'Daily Fruit Batches',  'route' => 'daily-batches.index',     'match' => 'daily-batches.*',      'admin' => true],
     ];

@@ -1,4 +1,4 @@
-    var dryers = @json($drying['dryers']), toLoad = {{ $drying['to_load'] }}, locations = @json($completion['locations']), suggested = {{ $completion['suggested'] }};
+    var dryers = @json($drying['dryers']), toLoad = {{ $drying['to_load'] }};
     function empOpts() {
         return '<option value="">Select…</option>' + employees.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('');
     }
@@ -60,20 +60,4 @@
             showCancelButton: true, confirmButtonColor: '#dc3545', confirmButtonText: 'Abort run',
             inputValidator: function (v) { if (!v || v.trim().length < 3) return 'Please give a reason.'; }
         }).then(function (r) { if (r.isConfirmed) sendTo(@json(url('production/drying')) + '/' + id + '/abort', 'POST', { reason: r.value }); });
-    });
-
-    $('#btnComplete').on('click', function () {
-        Swal.fire({
-            title: 'Complete {{ $batch->batch_no }}', showCancelButton: true, confirmButtonColor: '#28a745', confirmButtonText: 'Complete',
-            html: '<div class="text-left small">' +
-                '<label class="mb-0">Actual finished quantity (kg)</label><input id="kQty" type="number" step="0.001" min="0.001" class="swal2-input mx-0 mt-1 mb-2 w-100" value="' + suggested.toFixed(3) + '">' +
-                '<label class="mb-0">Finished goods location</label><select id="kLoc" class="swal2-select w-100 mx-0 mt-1"><option value="">Select…</option>' +
-                locations.map(function (l) { return '<option value="' + l.id + '">' + esc(l.name) + '</option>'; }).join('') + '</select>' +
-                (locations.length ? '' : '<div class="text-danger mt-2">No active finished-goods storage location exists. Add one first.</div>') + '</div>',
-            preConfirm: function () {
-                var d = { actual_finished_qty: $('#kQty').val(), storage_location_id: $('#kLoc').val() };
-                if (!(parseFloat(d.actual_finished_qty) > 0) || !d.storage_location_id) { Swal.showValidationMessage('Enter the quantity and choose a location.'); return false; }
-                return d;
-            }
-        }).then(function (r) { if (r.isConfirmed) send('complete', r.value); });
     });

@@ -16,6 +16,7 @@ class ProductionRoleAccessTest extends TestCase
         '/master/employees',
         '/master/cut-shapes',
         '/master/dryers',
+        '/master/grades',
     ];
 
     protected function setUp(): void

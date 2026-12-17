@@ -67,6 +67,11 @@ class ProductionBatch extends Model
         return $this->hasMany(DryingRun::class);
     }
 
+    public function grading()
+    {
+        return $this->hasOne(BatchGrading::class);
+    }
+
     public function finishedStockBatch()
     {
         return $this->belongsTo(StockBatch::class, 'finished_stock_batch_id')->withTrashed();
