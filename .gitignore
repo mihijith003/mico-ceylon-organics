@@ -16,3 +16,6 @@ yarn-error.log
 /.fleet
 /.idea
 /.vscode
+
+# Deployment packages (zip, SQL, notes) - generated per release, not versioned
+/docs/deploy/

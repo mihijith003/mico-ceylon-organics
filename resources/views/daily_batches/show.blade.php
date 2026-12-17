@@ -10,9 +10,6 @@
         <small class="text-muted">Intake Date: {{ $batch->intake_date->format('Y-m-d') }} | {{ $batch->item->item_code ?? '' }} — {{ $batch->item->name ?? '' }}</small>
     </div>
     <div>
-        @if((float)$batch->qty_remaining > 0)
-            <a href="{{ route('production-orders.create') }}" class="btn btn-info btn-sm mr-1"><i class="fas fa-industry mr-1"></i> Use in Production</a>
-        @endif
         <a href="{{ route('daily-batches.index') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left mr-1"></i> Back</a>
     </div>
 </div>
@@ -45,35 +42,6 @@
                                 <td class="text-right font-weight-bold">{{ number_format((float)$s->line_cost, 2) }}</td>
                             </tr>
                             @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <div class="card shadow-sm border-0 mb-3">
-            <div class="card-header py-2 bg-transparent border-bottom"><h6 class="mb-0 font-weight-bold">Sorting &amp; Production Usage ({{ $batch->consumptions->count() }})</h6></div>
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-sm table-hover mb-0" style="font-size:.85rem;">
-                        <thead class="thead-light">
-                            <tr><th>Run #</th><th>Process</th><th class="text-right">Picked</th><th class="text-right">Rotten</th><th class="text-right">Peel</th><th class="text-right">Flesh</th><th class="text-right">Seed/Waste</th><th class="text-right">Raw Cost</th></tr>
-                        </thead>
-                        <tbody>
-                            @forelse($batch->consumptions as $c)
-                            <tr>
-                                <td><a href="{{ route('production-orders.show', $c->production_order_id) }}" class="font-weight-bold">{{ $c->productionOrder->production_number ?? '' }}</a></td>
-                                <td>{!! $c->productionOrder->process_badge ?? '' !!}</td>
-                                <td class="text-right">{{ number_format((float)$c->gross_picked_qty, 3) }}</td>
-                                <td class="text-right text-danger">{{ number_format((float)$c->rotten_qty, 3) }}</td>
-                                <td class="text-right">{{ number_format((float)$c->peel_qty, 3) }}</td>
-                                <td class="text-right text-success font-weight-bold">{{ number_format((float)$c->flesh_qty, 3) }}</td>
-                                <td class="text-right">{{ number_format((float)$c->seed_waste_qty, 3) }}</td>
-                                <td class="text-right">Rs. {{ number_format((float)$c->consumed_raw_cost, 2) }}</td>
-                            </tr>
-                            @empty
-                            <tr><td colspan="8" class="text-center text-muted py-3">Not yet used in any production run.</td></tr>
-                            @endforelse
                         </tbody>
                     </table>
                 </div>

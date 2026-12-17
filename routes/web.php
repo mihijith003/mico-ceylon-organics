@@ -17,7 +17,6 @@ use App\Http\Controllers\StockController;
 use App\Http\Controllers\StockBatchController;
 use App\Http\Controllers\StockTransactionController;
 use App\Http\Controllers\DailyFruitBatchController;
-use App\Http\Controllers\ProductionOrderController;
 use App\Http\Controllers\VehicleInspectionChecklistController;
 use App\Http\Controllers\VehicleInspectionController;
 use App\Http\Controllers\ProfileController;
@@ -137,15 +136,6 @@ Route::middleware(['auth', 'role:Admin'])->group(function () {
     Route::put    ('/daily-batches/{id}',          [DailyFruitBatchController::class, 'updateLabel'])->name('daily-batches.update');
 
     // Production & Costing Orders
-    Route::get    ('/production-orders',                [ProductionOrderController::class, 'index']   )->name('production-orders.index');
-    Route::post   ('/production-orders/data',           [ProductionOrderController::class, 'getData'] )->name('production-orders.data');
-    Route::get    ('/production-orders/create',         [ProductionOrderController::class, 'create']  )->name('production-orders.create');
-    Route::post   ('/production-orders',                [ProductionOrderController::class, 'store']   )->name('production-orders.store');
-    Route::get    ('/production-orders/{id}',           [ProductionOrderController::class, 'show']    )->name('production-orders.show');
-    Route::get    ('/production-orders/{id}/edit',      [ProductionOrderController::class, 'edit']    )->name('production-orders.edit');
-    Route::put    ('/production-orders/{id}',           [ProductionOrderController::class, 'update']  )->name('production-orders.update');
-    Route::post   ('/production-orders/{id}/complete',  [ProductionOrderController::class, 'complete'])->name('production-orders.complete');
-    Route::post   ('/production-orders/{id}/cancel',    [ProductionOrderController::class, 'cancel']  )->name('production-orders.cancel');
 
     // Inspection Checklist Master
     Route::get    ('/master/inspection-checklist',               [VehicleInspectionChecklistController::class, 'index']       )->name('master.inspection-checklist.index');

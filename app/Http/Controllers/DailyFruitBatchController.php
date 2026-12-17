@@ -95,7 +95,6 @@ class DailyFruitBatchController extends Controller
         $batch = DailyFruitBatch::with([
             'item', 'uom', 'creator',
             'sources.supplier', 'sources.grn', 'sources.stockBatch',
-            'consumptions.productionOrder',
         ])->findOrFail($id);
 
         return view('daily_batches.show', compact('batch'));
