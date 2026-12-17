@@ -60,7 +60,7 @@ class ProductionRoleAccessTest extends TestCase
             ->assertDontSee('Purchase Orders')
             ->assertDontSee('Master Files');
 
-        foreach (['/dashboard', '/master/items', '/stock', '/purchase-orders', '/production-orders'] as $url) {
+        foreach (['/dashboard', '/master/items', '/stock', '/purchase-orders', '/production/orders'] as $url) {
             $this->actingAs($staff)->get($url)->assertForbidden();
         }
 

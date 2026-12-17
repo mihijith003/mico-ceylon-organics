@@ -12,9 +12,6 @@
                 <i class="fas fa-object-group mr-1"></i> Consolidate Ungrouped ({{ $ungroupedBatches->count() }})
             </button>
         @endif
-        <a href="{{ route('production-orders.create') }}" class="btn btn-info btn-sm px-3 font-weight-bold shadow-sm">
-            <i class="fas fa-industry mr-1"></i> New Production Run
-        </a>
     </div>
 </div>
 

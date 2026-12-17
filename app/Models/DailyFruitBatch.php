@@ -62,11 +62,6 @@ class DailyFruitBatch extends Model
         return $this->hasMany(DailyFruitBatchSource::class);
     }
 
-    public function consumptions()
-    {
-        return $this->hasMany(ProductionFruitConsumption::class);
-    }
-
     public function getStatusBadgeAttribute(): string
     {
         [$label, $color] = self::STATUS_LABELS[$this->status] ?? [$this->status, 'secondary'];

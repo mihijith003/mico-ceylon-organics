@@ -4,6 +4,8 @@ Sales Orders → Production Orders → Batches → Cutting → Drying → Temper
 
 **Status: approved 2026-12-15 with all recommendations in section 9. Phases A–E built; F not started.**
 
+**Change 2026-12-16:** the old Costing Orders feature was removed (see `REMOVAL-costing.md`); this replaces the earlier decision to keep it.
+
 Decisions: keep the costing module · no Opening Stock screen · Production Staff as in section 5 · `Asia/Colombo` · batch cap counts completed batches by actual quantity · production limited to KG products (source fruit and yield required on every finished product).
 
 ---

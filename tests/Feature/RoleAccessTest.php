@@ -34,8 +34,6 @@ class RoleAccessTest extends TestCase
         '/stock/batches',
         '/stock/transactions',
         '/daily-batches',
-        '/production-orders',
-        '/production-orders/create',
         '/master/inspection-checklist',
         '/vehicle-inspections',
         '/vehicle-inspections/create',
@@ -155,7 +153,7 @@ class RoleAccessTest extends TestCase
     /** @test */
     public function production_and_daily_batch_pages_enforce_access_control(): void
     {
-        $urls = ['/daily-batches', '/production-orders', '/production-orders/create'];
+        $urls = ['/daily-batches'];
 
         foreach ($urls as $url) {
             $this->get($url)->assertRedirect('/login');

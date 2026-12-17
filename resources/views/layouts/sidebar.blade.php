@@ -8,7 +8,7 @@
         ['label' => 'Goods Received (GRN)', 'icon' => 'fas fa-truck-loading',       'url' => route('grns.index'),                    'active' => request()->routeIs('grns.*')],
         ['label' => 'Vehicle Inspections',  'icon' => 'fas fa-clipboard-list',      'url' => route('vehicle-inspections.index'),     'active' => request()->routeIs('vehicle-inspections.*')],
         ['label' => 'Stock',                'icon' => 'fas fa-boxes',               'url' => route('stock.index'),                   'active' => request()->routeIs('stock.*')],
-        ['label' => 'Production',           'icon' => 'fas fa-industry',            'url' => route('production-orders.index'),       'active' => request()->routeIs(['production-orders.*', 'daily-batches.*', 'sales-orders.*', 'production.*'])],
+        ['label' => 'Production',           'icon' => 'fas fa-industry',            'url' => route('sales-orders.index'),            'active' => request()->routeIs(['daily-batches.*', 'sales-orders.*', 'production.*'])],
         ['label' => 'Users',                'icon' => 'fas fa-users-cog',           'url' => route('master.users.index'),            'active' => request()->routeIs('master.users.*')],
     ];
 
