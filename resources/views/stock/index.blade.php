@@ -34,7 +34,7 @@
                     <option value="packaging">Packaging</option>
                 </select>
             </div>
-            <div class="col-md-3 mb-1">
+            <div class="col-md-2 mb-1">
                 <select id="filterCategory" class="form-control form-control-sm">
                     <option value="">All Categories</option>
                     @foreach($categories as $c)
@@ -58,8 +58,11 @@
                     <option value="out_of_stock">Out of Stock</option>
                 </select>
             </div>
-            <div class="col-md-2 mb-1">
-                <button id="btnResetFilter" class="btn btn-outline-secondary btn-sm w-100"><i class="fas fa-redo mr-1"></i> Reset</button>
+            <div class="col-md-3 mb-1 d-flex">
+                <button id="btnResetFilter" class="btn btn-outline-secondary btn-sm flex-fill mr-1"><i class="fas fa-redo mr-1"></i> Reset</button>
+             <button id="btnPrintSummary" class="btn btn-outline-success btn-sm flex-fill">
+                    <i class="fas fa-print mr-1"></i> Print Summary
+                </button>
             </div>
         </div>
         <div class="table-responsive">
@@ -116,6 +119,16 @@ $(document).ready(function () {
     $('#btnResetFilter').on('click', function () {
         $('#filterType, #filterCategory, #filterLocation, #filterHealth').val('');
         table.draw();
+    });
+    $('#btnPrintSummary').on('click', function () {
+        var params = $.param({
+            item_type:           $('#filterType').val(),
+            item_category_id:    $('#filterCategory').val(),
+            storage_location_id: $('#filterLocation').val(),
+            stock_status:        $('#filterHealth').val(),
+            search:              { value: table.search() }
+        });
+     window.open("{{ route('stock.print-summary') }}?" + params, '_blank');
     });
 });
 </script>

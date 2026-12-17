@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Barryvdh\DomPDF\Facade\Pdf;
 use App\Http\Requests\StoreStockAdjustmentRequest;
 use App\Http\Requests\StoreStockTransferRequest;
 use App\Models\Item;
@@ -189,6 +190,112 @@ class StockController extends Controller
             'recordsFiltered' => $totalFiltered,
             'data'            => $data,
         ]);
+    }
+
+    private function summaryQuery(Request $request)
+{
+    $locationId = $request->input('storage_location_id');
+
+    $baseQuery = Item::query()
+        ->with(['category', 'uom'])
+        ->leftJoin('stock_batches', function ($join) use ($locationId) {
+            $join->on('stock_batches.item_id', '=', 'items.id')
+                 ->where('stock_batches.status', '=', 'active')
+                 ->whereNull('stock_batches.deleted_at');
+            if (! empty($locationId)) {
+                $join->where('stock_batches.storage_location_id', '=', (int) $locationId);
+            }
+        })
+        ->where('items.status', true)
+        ->select([
+            'items.id', 'items.item_code', 'items.name', 'items.item_type',
+            'items.item_category_id', 'items.uom_id', 'items.reorder_level',
+            DB::raw('COALESCE(SUM(stock_batches.qty_on_hand), 0) as total_qty_on_hand'),
+            DB::raw('COUNT(stock_batches.id) as batch_count'),
+            DB::raw('COALESCE(SUM(stock_batches.qty_on_hand * stock_batches.unit_cost), 0) as stock_valuation'),
+        ])
+        ->groupBy([
+            'items.id', 'items.item_code', 'items.name', 'items.item_type',
+            'items.item_category_id', 'items.uom_id', 'items.reorder_level',
+        ]);
+
+    if ($request->filled('search.value')) {
+        $search = $request->input('search.value');
+        $baseQuery->where(function ($q) use ($search) {
+            $q->where('items.item_code', 'LIKE', "%{$search}%")
+              ->orWhere('items.name', 'LIKE', "%{$search}%")
+              ->orWhere('items.fruit_variety', 'LIKE', "%{$search}%");
+        });
+    }
+    if ($request->filled('item_type')) {
+        $baseQuery->where('items.item_type', $request->item_type);
+    }
+    if ($request->filled('item_category_id')) {
+        $baseQuery->where('items.item_category_id', $request->item_category_id);
+    }
+    if ($request->filled('stock_status')) {
+        switch ($request->stock_status) {
+            case 'in_stock':
+                $baseQuery->havingRaw('COALESCE(SUM(stock_batches.qty_on_hand), 0) > 0');
+                break;
+            case 'low_stock':
+                $baseQuery->where('items.reorder_level', '>', 0)
+                          ->havingRaw('COALESCE(SUM(stock_batches.qty_on_hand), 0) <= items.reorder_level');
+                break;
+            case 'out_of_stock':
+                $baseQuery->havingRaw('COALESCE(SUM(stock_batches.qty_on_hand), 0) <= 0');
+                break;
+        }
+    }
+
+    return $baseQuery;
+}
+    public function printSummary(Request $request)
+    {
+        $rows = $this->summaryQuery($request)->orderBy('items.name')->get();
+
+        $items = $rows->map(function ($r) {
+            $qty     = (float) $r->total_qty_on_hand;
+            $reorder = (float) $r->reorder_level;
+
+            if ($qty <= 0) {
+                $health = 'Out of Stock';
+            } elseif ($reorder > 0 && $qty <= $reorder) {
+                $health = 'Low Stock';
+            } else {
+                $health = 'In Stock';
+            }
+
+            return [
+                'code'     => $r->item_code,
+                'name'     => $r->name,
+                'type'     => ucwords(str_replace('_', ' ', $r->item_type)),
+                'category' => $r->category->name ?? '-',
+                'uom'      => $r->uom->code ?? '-',
+                'qty'      => $qty,
+                'reorder'  => $reorder,
+                'value'    => (float) $r->stock_valuation,
+                'health'   => $health,
+            ];
+        });
+
+        $filters = array_filter([
+            'Type'         => $request->filled('item_type') ? ucwords(str_replace('_', ' ', $request->item_type)) : null,
+            'Category'     => $request->filled('item_category_id') ? ItemCategory::find($request->item_category_id)?->name : null,
+            'Location'     => $request->filled('storage_location_id') ? StorageLocation::find($request->storage_location_id)?->name : null,
+            'Stock status' => $request->filled('stock_status') ? ucwords(str_replace('_', ' ', $request->stock_status)) : null,
+            'Search'       => $request->input('search.value'),
+        ]);
+
+        $pdf = Pdf::loadView('stock.print_summary', [
+            'items'      => $items,
+            'filters'    => $filters,
+            'totalValue' => $items->sum('value'),
+            'printedAt'  => now()->format('d M Y, h:i A'),
+            'printedBy'  => auth()->user()->name,
+        ])->setPaper('a4', 'landscape');
+
+        return $pdf->stream('stock-summary-' . now()->format('Ymd_His') . '.pdf');
     }
 
     public function showItem($itemId)
