@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\BatchGrading;
+use App\Models\BatchGradingLine;
 use App\Models\ProductionBatch;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
@@ -13,7 +15,7 @@ use RuntimeException;
 /** Production orders (one per approved sales-order line) and their batches. Every change runs in a transaction on locked rows. */
 class ProductionOrderService
 {
-    public const OPEN_BATCH = ['planned', 'raw_issued', 'cutting', 'drying'];
+    public const OPEN_BATCH = ['planned', 'raw_issuing', 'raw_issued', 'cutting', 'drying'];
     private const EPS = 0.0005;
 
     public function create(SalesOrderItem $line, array $data, User $by): SalesProductionOrder
@@ -63,10 +65,46 @@ class ProductionOrderService
     /** kg already committed: actual qty of completed batches plus planned qty of open ones. */
     public function committed(SalesProductionOrder $prd): float
     {
-        $done = (float) $prd->batches()->where('status', 'completed')->sum('actual_finished_qty');
+        $done = $this->completedQty($prd);
         $open = (float) $prd->batches()->whereIn('status', self::OPEN_BATCH)->sum('planned_qty');
 
         return round($done + $open, 3);
+    }
+
+    /** Kg of completed batches that count towards this order: see qualifyingQty(). */
+    public function completedQty(SalesProductionOrder $prd): float
+    {
+        $requiredGradeId = SalesOrderItem::whereKey($prd->sales_order_item_id)->value('required_grade_id');
+
+        return round($prd->batches()->where('status', 'completed')->get()
+            ->sum(fn (ProductionBatch $b) => $this->qualifyingQty($b, $requiredGradeId ? (int) $requiredGradeId : null)), 3);
+    }
+
+    /**
+     * What one completed batch contributes to an order line.
+     * - line requires a grade: only that grade's kg;
+     * - otherwise: all sellable kg, whatever the grade (several grades and several batches simply add up);
+     * - a batch completed before grading existed (no grading record) counts its whole output for a line with no
+     *   required grade, and nothing for a line that requires a grade.
+     */
+    public function qualifyingQty(ProductionBatch $batch, ?int $requiredGradeId = null): float
+    {
+        if (! BatchGrading::where('production_batch_id', $batch->id)->exists()) {
+            return $requiredGradeId ? 0.0 : round((float) $batch->actual_finished_qty, 3);
+        }
+
+        $query = BatchGradingLine::query()
+            ->join('batch_gradings', 'batch_gradings.id', '=', 'batch_grading_lines.batch_grading_id')
+            ->join('grades', 'grades.id', '=', 'batch_grading_lines.grade_id')
+            ->where('batch_gradings.production_batch_id', $batch->id)
+            ->where('batch_gradings.status', 'finalized')
+            ->where('grades.is_sellable', true);
+
+        if ($requiredGradeId) {
+            $query->where('batch_grading_lines.grade_id', $requiredGradeId);
+        }
+
+        return round((float) $query->sum('batch_grading_lines.qty'), 3);
     }
 
     public function addBatch(SalesProductionOrder $prd, array $data, User $by): ProductionBatch
@@ -127,7 +165,7 @@ class ProductionOrderService
             if (! $prd->canTransitionTo('cancelled')) {
                 throw new RuntimeException("{$prd->prd_number} is {$prd->status} and cannot be cancelled.");
             }
-            if ($prd->batches()->whereIn('status', ['raw_issued', 'cutting', 'drying', 'completed'])->exists()) {
+            if ($prd->batches()->whereIn('status', ['raw_issuing', 'raw_issued', 'cutting', 'drying', 'completed'])->exists()) {
                 throw new RuntimeException('Raw fruit has already been issued for this order. Cancel those batches first, or close the order short.');
             }
 
@@ -148,7 +186,7 @@ class ProductionOrderService
     public function recalculate(SalesProductionOrder $prd): void
     {
         $prd = SalesProductionOrder::lockForUpdate()->findOrFail($prd->id);
-        $prd->qty_completed = round((float) $prd->batches()->where('status', 'completed')->sum('actual_finished_qty'), 3);
+        $prd->qty_completed = $this->completedQty($prd);
         $prd->save();
 
         $line = SalesOrderItem::lockForUpdate()->findOrFail($prd->sales_order_item_id);

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\DailyFruitBatch;
 use App\Models\DailyFruitBatchSource;
+use App\Models\Employee;
 use App\Models\ProductionBatch;
 use App\Models\SalesOrder;
 use App\Models\SalesProductionOrder;
@@ -17,12 +18,36 @@ use App\Services\RawIssueService;
 class ProductionOrderTest extends SalesOrderTestCase
 {
     private StorageLocation $location;
+    private Employee $sorter;
     private int $stockSeq = 0;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->location = StorageLocation::create(['location_code' => 'LOC-T1', 'name' => 'Cold Room', 'type' => 'cold_room']);
+        $this->sorter = Employee::create(['employee_code' => 'EMP-S1', 'name' => 'Sorter', 'designation' => 'other', 'status' => true]);
+    }
+
+    /** A round request that takes $qty kg (default: the whole requirement) as ripe fruit, oldest expiry first. */
+    private function fefoPayload(ProductionBatch $batch, ?float $qty = null): array
+    {
+        $left = $qty ?? (float) $batch->raw_qty_planned;
+        $lines = [];
+        foreach (app(RawIssueService::class)->lots($batch->load('productionOrder')) as $lot) {
+            if ($left <= 0) {
+                break;
+            }
+            $take = min($left, $lot['balance']);
+            $lines[] = ['stock_batch_id' => $lot['id'], 'picked' => $take, 'ripe' => $take];
+            $left -= $take;
+        }
+
+        return ['lines' => $lines, 'sorted_by_employee_id' => $this->sorter->id];
+    }
+
+    private function issueAll(ProductionBatch $batch): void
+    {
+        app(RawIssueService::class)->issueRound($batch, $this->fefoPayload($batch), $this->admin);
     }
 
     private function stock(float $qty, ?string $expiryOffset, float $cost = 100): StockBatch
@@ -116,7 +141,7 @@ class ProductionOrderTest extends SalesOrderTestCase
         $this->stock(500, '+30 days');
         $prd = $this->prd();
         $batch = $this->batch($prd, 10);
-        app(RawIssueService::class)->issue($batch, $this->admin);
+        $this->issueAll($batch);
 
         $this->actingAs($this->admin)->postJson(route('production.orders.cancel', $prd->id), ['reason' => 'Oops'])->assertStatus(422);
         $this->assertSame('in_progress', $prd->fresh()->status);
@@ -184,7 +209,7 @@ class ProductionOrderTest extends SalesOrderTestCase
         $prd = $this->prd();
         $batch = $this->batch($prd, 10); // needs 150 kg
 
-        $this->actingAs($this->admin)->postJson(route('production.batches.issue-raw', $batch->id))->assertOk();
+        $this->actingAs($this->admin)->postJson(route('production.batches.issue-raw', $batch->id), $this->fefoPayload($batch))->assertOk();
 
         $this->assertEquals(0, $soon->fresh()->qty_on_hand);
         $this->assertSame('exhausted', $soon->fresh()->status);
@@ -213,53 +238,62 @@ class ProductionOrderTest extends SalesOrderTestCase
         $dated  = $this->stock(100, '+60 days');
         $batch = $this->batch($this->prd(), 5); // 75 kg
 
-        app(RawIssueService::class)->issue($batch, $this->admin);
+        $this->issueAll($batch);
 
         $this->assertEquals(25, $dated->fresh()->qty_on_hand);
         $this->assertEquals(100, $noDate->fresh()->qty_on_hand);
     }
 
-    public function test_an_issue_with_not_enough_stock_is_refused_and_writes_nothing(): void
+    public function test_picking_more_than_a_lot_holds_or_from_an_expired_lot_is_refused_and_writes_nothing(): void
     {
         $a = $this->stock(100, '+10 days');
-        $this->stock(50, '-2 days'); // expired, must not count
+        $expired = $this->stock(50, '-2 days');
         $prd = $this->prd();
         $batch = $this->batch($prd, 10); // needs 150
+        $this->actingAs($this->admin);
 
-        $this->actingAs($this->admin)->postJson(route('production.batches.issue-raw', $batch->id))
-            ->assertStatus(422)->assertJsonFragment(['message' => 'Not enough raw fruit. Required 150.000 kg, available 100.000 kg, short by 50.000 kg. Nothing was issued.']);
+        $over = ['sorted_by_employee_id' => $this->sorter->id, 'lines' => [['stock_batch_id' => $a->id, 'picked' => 150, 'ripe' => 150]]];
+        $this->postJson(route('production.batches.issue-raw', $batch->id), $over)->assertStatus(422)
+            ->assertJsonFragment(['message' => "{$a->batch_no} only has 100.000 kg on hand, but 150.000 kg was picked. Nothing was issued."]);
+
+        $old = ['sorted_by_employee_id' => $this->sorter->id, 'lines' => [['stock_batch_id' => $expired->id, 'picked' => 10, 'ripe' => 10]]];
+        $this->postJson(route('production.batches.issue-raw', $batch->id), $old)->assertStatus(422);
 
         $this->assertEquals(100, $a->fresh()->qty_on_hand);
+        $this->assertEquals(50, $expired->fresh()->qty_on_hand);
         $this->assertSame('planned', $batch->fresh()->status);
         $this->assertSame('planned', $prd->fresh()->status);
         $this->assertSame(0, $batch->rawIssues()->count());
         $this->assertSame(0, StockTransaction::where('reference_type', 'PRODUCTION_BATCH')->count());
     }
 
-    public function test_raw_fruit_can_only_be_issued_once_per_batch(): void
+    public function test_no_more_rounds_are_accepted_once_the_requirement_is_met(): void
     {
         $stock = $this->stock(1000, '+30 days');
         $batch = $this->batch($this->prd(), 10);
 
-        $this->actingAs($this->admin)->postJson(route('production.batches.issue-raw', $batch->id))->assertOk();
-        $this->postJson(route('production.batches.issue-raw', $batch->id))->assertStatus(422);
+        $this->actingAs($this->admin)->postJson(route('production.batches.issue-raw', $batch->id), $this->fefoPayload($batch))->assertOk();
+        $this->postJson(route('production.batches.issue-raw', $batch->id), $this->fefoPayload($batch, 5))->assertStatus(422);
 
         $this->assertEquals(850, $stock->fresh()->qty_on_hand);
         $this->assertSame(1, $batch->rawIssues()->count());
+        $this->assertSame('raw_issued', $batch->fresh()->status);
     }
 
-    public function test_the_preview_shows_what_would_be_taken_and_any_shortfall_without_changing_stock(): void
+    public function test_the_lots_list_is_oldest_expiry_first_skips_expired_and_changes_nothing(): void
     {
-        $a = $this->stock(40, '+5 days');
-        $b = $this->stock(40, '+9 days');
+        $a = $this->stock(40, '+9 days');
+        $b = $this->stock(40, '+5 days');
+        $this->stock(40, '-1 day');
+        $noDate = $this->stock(40, null);
         $batch = $this->batch($this->prd(), 10); // 150
 
-        $preview = app(RawIssueService::class)->preview($batch);
+        $lots = app(RawIssueService::class)->lots($batch->load('productionOrder'));
 
-        $this->assertEquals(150, $preview['required']);
-        $this->assertEquals(80, $preview['available']);
-        $this->assertEquals(70, $preview['shortfall']);
-        $this->assertCount(2, $preview['plan']);
+        $this->assertSame([$b->id, $a->id, $noDate->id], $lots->pluck('id')->all());
+        $this->assertSame([1, 2, 3], $lots->pluck('rank')->all());
+        $this->assertEquals(150, app(RawIssueService::class)->progress($batch)['required']);
+        $this->assertEquals(150, app(RawIssueService::class)->progress($batch)['remaining']);
         $this->assertEquals(40, $a->fresh()->qty_on_hand);
         $this->assertEquals(40, $b->fresh()->qty_on_hand);
     }
@@ -274,13 +308,13 @@ class ProductionOrderTest extends SalesOrderTestCase
         DailyFruitBatchSource::create(['daily_fruit_batch_id' => $daily->id, 'stock_batch_id' => $stock->id, 'allocated_qty' => 100, 'unit_cost' => 100, 'line_cost' => 10000]);
 
         $batch = $this->batch($this->prd(), 4); // 60 kg
-        app(RawIssueService::class)->issue($batch, $this->admin);
+        $this->issueAll($batch);
         $this->assertEquals(40, $daily->fresh()->qty_remaining);
         $this->assertSame('in_processing', $daily->fresh()->status);
 
         $second = $this->batch($batch->productionOrder, 3); // 45 kg, 40 left
-        $this->expectExceptionMessage('Not enough raw fruit');
-        app(RawIssueService::class)->issue($second, $this->admin);
+        $this->expectExceptionMessage('only has 40.000 kg on hand');
+        app(RawIssueService::class)->issueRound($second, ['sorted_by_employee_id' => $this->sorter->id, 'lines' => [['stock_batch_id' => $stock->id, 'picked' => 45, 'ripe' => 45]]], $this->admin);
     }
 
     public function test_cancelling_an_issued_batch_returns_the_stock_and_the_daily_batch_quantity(): void
@@ -292,7 +326,7 @@ class ProductionOrderTest extends SalesOrderTestCase
         ]);
         DailyFruitBatchSource::create(['daily_fruit_batch_id' => $daily->id, 'stock_batch_id' => $stock->id, 'allocated_qty' => 100, 'unit_cost' => 100, 'line_cost' => 10000]);
         $batch = $this->batch($this->prd(), 6); // 90 kg
-        app(RawIssueService::class)->issue($batch, $this->admin);
+        $this->issueAll($batch);
         $this->assertEquals(10, $stock->fresh()->qty_on_hand);
 
         $this->actingAs($this->admin)->postJson(route('production.batches.cancel', $batch->id), ['reason' => 'Fruit spoiled'])->assertOk();
@@ -311,7 +345,7 @@ class ProductionOrderTest extends SalesOrderTestCase
     {
         $this->stock(500, '+30 days');
         $batch = $this->batch($this->prd(), 10);
-        app(RawIssueService::class)->issue($batch, $this->admin);
+        $this->issueAll($batch);
         $batch->update(['status' => 'cutting']);
 
         $this->actingAs($this->admin)->postJson(route('production.batches.cancel', $batch->id), ['reason' => 'No'])->assertStatus(422);
@@ -376,10 +410,10 @@ class ProductionOrderTest extends SalesOrderTestCase
         $this->get(route('production.orders.show', $prd->id))->assertOk()->assertSee($prd->prd_number);
         $this->get(route('production.batches.index'))->assertOk();
         $this->postJson(route('production.batches.data'), ['draw' => 1, 'start' => 0, 'length' => 10])->assertOk()->assertJsonPath('recordsTotal', 1);
-        $this->get(route('production.batches.show', $batch->id))->assertOk()->assertSee('Issue Raw Fruit');
+        $this->get(route('production.batches.show', $batch->id))->assertOk()->assertSee('Sort & Issue Round');
         $this->get(route('sales-orders.show', $prd->sales_order_id))->assertOk()->assertSee($prd->prd_number);
 
-        app(RawIssueService::class)->issue($batch, $this->admin);
+        $this->issueAll($batch);
         $this->get(route('production.batches.show', $batch->id))->assertOk()->assertSee('Rs. 100.00');
     }
 
@@ -390,12 +424,12 @@ class ProductionOrderTest extends SalesOrderTestCase
         $this->actingAs($this->admin)->get(route('sales-orders.show', $order->id))->assertOk()->assertSee('Create PRD');
     }
 
-    public function test_production_staff_can_view_batches_but_not_costs_or_stock_actions(): void
+    public function test_production_staff_can_view_batches_and_issue_a_round_but_not_see_costs_or_cancel(): void
     {
         $this->stock(500, '+30 days');
         $prd = $this->prd();
         $issued = $this->batch($prd, 10);
-        app(RawIssueService::class)->issue($issued, $this->admin);
+        $this->issueAll($issued);
         $planned = $this->batch($prd, 5);
         $staff = $this->makeUser('Production Staff');
 
@@ -403,15 +437,17 @@ class ProductionOrderTest extends SalesOrderTestCase
         $this->get(route('production.batches.index'))->assertOk();
         $this->postJson(route('production.batches.data'), ['draw' => 1, 'start' => 0, 'length' => 10])->assertOk();
         $this->get(route('production.batches.show', $issued->id))->assertOk()->assertDontSee('Rs. 100.00')->assertDontSee('Unit cost');
-        $this->get(route('production.batches.show', $planned->id))->assertOk()->assertDontSee('Issue Raw Fruit');
+        $this->get(route('production.batches.show', $planned->id))->assertOk()->assertSee('Sort & Issue Round');
 
-        $this->postJson(route('production.batches.issue-raw', $planned->id))->assertForbidden();
+        // Staff may sort and issue a round, but not cancel, close short or complete.
+        $this->postJson(route('production.batches.issue-raw', $planned->id), $this->fefoPayload($planned, 10))->assertOk();
+        $this->postJson(route('production.batches.raw.close-short', $planned->id), ['reason' => 'x y z'])->assertForbidden();
         $this->postJson(route('production.batches.cancel', $planned->id), ['reason' => 'x y z'])->assertForbidden();
         $this->get(route('production.orders.index'))->assertForbidden();
         $this->get(route('production.orders.show', $prd->id))->assertForbidden();
         $this->postJson(route('production.orders.store'), ['sales_order_item_id' => $prd->sales_order_item_id])->assertForbidden();
         $this->postJson(route('production.orders.batches.store', $prd->id), ['planned_qty' => 1, 'batch_date' => today()->format('Y-m-d')])->assertForbidden();
-        $this->assertSame('planned', $planned->fresh()->status);
+        $this->assertSame('raw_issuing', $planned->fresh()->status);
     }
 
     public function test_suppliers_and_customers_cannot_reach_production_urls(): void
@@ -430,5 +466,237 @@ class ProductionOrderTest extends SalesOrderTestCase
             $this->postJson(route('production.batches.issue-raw', $batch->id))->assertForbidden();
             $this->postJson(route('production.orders.store'), ['sales_order_item_id' => $prd->sales_order_item_id])->assertForbidden();
         }
+    }
+
+    // -- Sorting during issue (raw sorting Phase B) --------------------------
+
+    private function round(ProductionBatch $batch, array $lines, array $extra = [], $user = null)
+    {
+        return $this->actingAs($user ?? $this->admin)->postJson(route('production.batches.issue-raw', $batch->id),
+            $extra + ['sorted_by_employee_id' => $this->sorter->id, 'lines' => $lines]);
+    }
+
+    public function test_a_sorted_round_takes_ripe_and_waste_off_the_lot_and_leaves_unripe_where_it_was(): void
+    {
+        $lot = $this->stock(500, '+20 days', 120);
+        $batch = $this->batch($this->prd(), 10); // needs 150
+
+        $this->round($batch, [['stock_batch_id' => $lot->id, 'picked' => 100, 'ripe' => 70, 'unripe' => 20, 'rotten' => 6, 'damaged' => 4, 'waste_reason' => 'Spoiled in storage']])
+            ->assertOk()->assertJsonPath('message', 'Round 1 recorded.');
+
+        $lot->refresh();
+        $this->assertEquals(420, $lot->qty_on_hand, '500 less 70 ripe less 10 written off; the 20 unripe never left');
+        $this->assertSame('SB-T1', $lot->batch_no);
+        $this->assertEquals(120, $lot->unit_cost);
+        $this->assertSame(today()->modify('+20 days')->format('Y-m-d'), $lot->expiry_date->format('Y-m-d'));
+
+        $out = StockTransaction::where('stock_batch_id', $lot->id)->where('transaction_type', 'PRODUCTION_OUT')->firstOrFail();
+        $waste = StockTransaction::where('stock_batch_id', $lot->id)->where('transaction_type', 'WASTE_OUT')->firstOrFail();
+        $this->assertEquals(70, $out->qty_out);
+        $this->assertEquals(420, $waste->balance_qty_after);
+        $this->assertEquals(10, $waste->qty_out);
+        $this->assertSame(2, StockTransaction::where('stock_batch_id', $lot->id)->count(), 'no ledger row for the unripe 20 kg');
+
+        $row = $batch->rawIssues()->firstOrFail();
+        $this->assertEquals([100, 70, 20, 6, 4], [(float) $row->qty_picked, (float) $row->qty_ripe, (float) $row->qty_unripe_returned, (float) $row->qty_rotten, (float) $row->qty_damaged]);
+        $this->assertSame($this->sorter->id, $row->sorted_by_employee_id);
+        $this->assertSame('Spoiled in storage', $row->waste_reason);
+        $this->assertSame(1, $row->issue_round);
+
+        $batch->refresh();
+        $this->assertEquals(70, $batch->raw_qty_issued);
+        $this->assertEquals(100, $batch->raw_qty_picked);
+        $this->assertEquals(10, $batch->raw_qty_rejected);
+        $this->assertEquals(20, $batch->raw_qty_returned);
+        $this->assertSame('raw_issuing', $batch->status);
+        $this->assertSame('in_progress', $batch->productionOrder->fresh()->status);
+    }
+
+    public function test_the_sorted_quantities_must_add_up_to_the_picked_quantity(): void
+    {
+        $lot = $this->stock(500, '+20 days');
+        $batch = $this->batch($this->prd(), 10);
+
+        $this->round($batch, [['stock_batch_id' => $lot->id, 'picked' => 100, 'ripe' => 70, 'unripe' => 20]])->assertStatus(422);
+        $this->assertEquals(500, $lot->fresh()->qty_on_hand);
+        $this->assertSame(0, $batch->rawIssues()->count());
+        $this->assertSame('planned', $batch->fresh()->status);
+    }
+
+    public function test_waste_needs_a_reason_and_other_needs_a_note_and_a_lot_cannot_repeat(): void
+    {
+        $lot = $this->stock(500, '+20 days');
+        $batch = $this->batch($this->prd(), 10);
+        $line = ['stock_batch_id' => $lot->id, 'picked' => 10, 'ripe' => 8, 'rotten' => 2];
+
+        $this->round($batch, [$line])->assertStatus(422);
+        $this->round($batch, [$line + ['waste_reason' => 'Other']])->assertStatus(422);
+        $this->round($batch, [$line + ['waste_reason' => 'Not a listed reason']])->assertStatus(422);
+        $this->round($batch, [$line + ['waste_reason' => 'Other', 'notes' => 'Fell off the truck']])->assertOk();
+
+        $other = $this->batch($this->prd(), 10);
+        $this->round($other, [['stock_batch_id' => $lot->id, 'picked' => 5, 'ripe' => 5], ['stock_batch_id' => $lot->id, 'picked' => 5, 'ripe' => 5]])->assertStatus(422);
+    }
+
+    public function test_a_lot_that_is_not_first_to_expire_is_allowed_with_a_warning_and_a_log_entry(): void
+    {
+        $soon = $this->stock(100, '+3 days');
+        $later = $this->stock(100, '+30 days');
+        $batch = $this->batch($this->prd(), 10);
+
+        $res = $this->round($batch, [['stock_batch_id' => $later->id, 'picked' => 20, 'ripe' => 20]])->assertOk();
+
+        $this->assertNotEmpty($res->json('warnings'));
+        $this->assertEquals(80, $later->fresh()->qty_on_hand);
+        $this->assertEquals(100, $soon->fresh()->qty_on_hand);
+        $this->assertTrue(\Spatie\Activitylog\Models\Activity::where('description', 'like', '%first-expiry%')->orWhere('description', 'like', '%FEFO%')->orWhere('description', 'like', '%expir%')->exists());
+    }
+
+    public function test_several_rounds_reach_the_target_and_move_the_status_on(): void
+    {
+        $lot = $this->stock(1000, '+20 days');
+        $batch = $this->batch($this->prd(), 10); // 150
+
+        $this->round($batch, [['stock_batch_id' => $lot->id, 'picked' => 100, 'ripe' => 80, 'unripe' => 20]])->assertOk();
+        $this->assertSame('raw_issuing', $batch->fresh()->status);
+
+        $this->round($batch, [['stock_batch_id' => $lot->id, 'picked' => 80, 'ripe' => 70, 'rotten' => 10, 'waste_reason' => 'Pest damage']])
+            ->assertOk()->assertJsonPath('message', 'Round 2 recorded.');
+
+        $batch->refresh();
+        $this->assertSame('raw_issued', $batch->status);
+        $this->assertEquals(150, $batch->raw_qty_issued);
+        $this->assertEquals(180, $batch->raw_qty_picked);
+        $this->assertSame([1, 2], $batch->rawIssues()->orderBy('id')->pluck('issue_round')->all());
+        $this->assertEquals(840, $lot->fresh()->qty_on_hand);
+    }
+
+    public function test_ripe_above_the_remaining_requirement_needs_an_admin_and_a_reason(): void
+    {
+        $lot = $this->stock(1000, '+20 days');
+        $batch = $this->batch($this->prd(), 10); // 150
+        $over = [['stock_batch_id' => $lot->id, 'picked' => 160, 'ripe' => 160]];
+        $staff = $this->makeUser('Production Staff');
+
+        $this->round($batch, $over, [], $staff)->assertStatus(422);
+        $this->round($batch, $over, [], $this->admin)->assertStatus(422);
+        $this->assertSame(0, $batch->rawIssues()->count());
+
+        $this->round($batch, $over, ['override_reason' => 'Fruit was fully ripe'], $this->admin)->assertOk();
+        $this->assertEquals(160, $batch->fresh()->raw_qty_issued);
+        $this->assertSame('raw_issued', $batch->fresh()->status);
+    }
+
+    public function test_the_sorter_must_be_an_active_employee(): void
+    {
+        $lot = $this->stock(100, '+20 days');
+        $batch = $this->batch($this->prd(), 10);
+        $this->sorter->update(['status' => false]);
+
+        $this->round($batch, [['stock_batch_id' => $lot->id, 'picked' => 10, 'ripe' => 10]])->assertStatus(422);
+        $this->assertEquals(100, $lot->fresh()->qty_on_hand);
+    }
+
+    public function test_two_rounds_cannot_pick_more_than_the_lot_holds(): void
+    {
+        $lot = $this->stock(100, '+20 days');
+        $batch = $this->batch($this->prd(), 10);
+
+        $this->round($batch, [['stock_batch_id' => $lot->id, 'picked' => 60, 'ripe' => 40, 'unripe' => 20]])->assertOk();
+        $this->assertEquals(60, $lot->fresh()->qty_on_hand);
+        $this->round($batch, [['stock_batch_id' => $lot->id, 'picked' => 70, 'ripe' => 70]])->assertStatus(422);
+        $this->assertEquals(60, $lot->fresh()->qty_on_hand);
+        $this->assertSame(1, $batch->rawIssues()->count());
+    }
+
+    public function test_admin_closes_a_batch_short_only_with_ripe_fruit_and_a_reason(): void
+    {
+        $lot = $this->stock(500, '+20 days');
+        $batch = $this->batch($this->prd(), 10);
+        $url = route('production.batches.raw.close-short', $batch->id);
+
+        $this->actingAs($this->admin)->postJson($url, ['reason' => 'Not enough ripe fruit today'])->assertStatus(422);
+
+        $this->round($batch, [['stock_batch_id' => $lot->id, 'picked' => 100, 'ripe' => 90, 'unripe' => 10]])->assertOk();
+        $this->actingAs($this->makeUser('Production Staff'))->postJson($url, ['reason' => 'Not enough ripe fruit today'])->assertForbidden();
+        $this->actingAs($this->admin)->postJson($url, ['reason' => 'x'])->assertStatus(422);
+        $this->postJson($url, ['reason' => 'Not enough ripe fruit today'])->assertOk();
+
+        $batch->refresh();
+        $this->assertSame('raw_issued', $batch->status);
+        $this->assertSame('Not enough ripe fruit today', $batch->raw_short_reason);
+        $this->assertEquals(150, $batch->raw_qty_planned, 'the planned quantity is left alone');
+        $this->assertEquals(90, $batch->raw_qty_issued);
+    }
+
+    public function test_cancelling_returns_only_the_ripe_fruit_and_written_off_fruit_stays_lost(): void
+    {
+        $lot = $this->stock(500, '+20 days');
+        $batch = $this->batch($this->prd(), 10);
+        $this->round($batch, [['stock_batch_id' => $lot->id, 'picked' => 100, 'ripe' => 70, 'unripe' => 20, 'rotten' => 10, 'waste_reason' => 'Rotten on arrival']])->assertOk();
+        $this->assertEquals(420, $lot->fresh()->qty_on_hand);
+
+        $this->postJson(route('production.batches.cancel', $batch->id), ['reason' => 'Order changed'])->assertOk();
+
+        $this->assertEquals(490, $lot->fresh()->qty_on_hand, '420 + 70 ripe back; the 10 written off stay lost');
+        $back = StockTransaction::where('stock_batch_id', $lot->id)->where('transaction_type', 'ADJUSTMENT_IN')->firstOrFail();
+        $this->assertEquals(70, $back->qty_in);
+        $this->assertEquals(490, $back->balance_qty_after);
+    }
+
+    public function test_a_sorted_round_keeps_the_daily_fruit_batch_in_step_for_ripe_and_waste(): void
+    {
+        $stock = $this->stock(100, '+20 days');
+        $daily = DailyFruitBatch::create([
+            'batch_code' => 'FB-S1', 'batch_label' => 'Day S', 'intake_date' => today(), 'item_id' => $stock->item_id, 'uom_id' => $stock->uom_id,
+            'total_received_qty' => 100, 'qty_remaining' => 100, 'total_raw_cost' => 10000, 'weighted_unit_cost' => 100, 'status' => 'open', 'created_by' => $this->admin->id,
+        ]);
+        DailyFruitBatchSource::create(['daily_fruit_batch_id' => $daily->id, 'stock_batch_id' => $stock->id, 'allocated_qty' => 100, 'unit_cost' => 100, 'line_cost' => 10000]);
+        $batch = $this->batch($this->prd(), 10);
+
+        $this->round($batch, [['stock_batch_id' => $stock->id, 'picked' => 50, 'ripe' => 40, 'unripe' => 5, 'damaged' => 5, 'waste_reason' => 'Damaged in transport']])->assertOk();
+
+        $this->assertEquals(55, $daily->fresh()->qty_remaining, 'ripe 40 and written-off 5 leave; unripe 5 never did');
+    }
+
+    public function test_the_cutting_cap_follows_the_ripe_quantity(): void
+    {
+        $lot = $this->stock(500, '+20 days');
+        $batch = $this->batch($this->prd(), 10);
+        $this->round($batch, [['stock_batch_id' => $lot->id, 'picked' => 200, 'ripe' => 150, 'unripe' => 50]])->assertOk();
+
+        $this->assertEquals(150, $batch->fresh()->raw_qty_issued, 'cutting is capped by ripe accepted, not picked');
+        $this->assertEquals(200, $batch->fresh()->raw_qty_picked);
+    }
+
+    public function test_pages_show_the_sorting_results_and_staff_do_not_see_costs(): void
+    {
+        $lot = $this->stock(500, '+20 days', 777);
+        $prd = $this->prd();
+        $batch = $this->batch($prd, 10);
+        $this->round($batch, [['stock_batch_id' => $lot->id, 'picked' => 100, 'ripe' => 70, 'unripe' => 20, 'rotten' => 10, 'waste_reason' => 'Rotten on arrival']])->assertOk();
+
+        $this->get(route('production.batches.show', $batch->id))->assertOk()->assertSee('Round')->assertSee('Rotten on arrival')->assertSee('777');
+        $this->get(route('production.orders.show', $prd->id))->assertOk()->assertSee('Ripe accepted');
+        $this->getJson(route('production.batches.raw-lots', $batch->id))->assertOk()->assertJsonPath('lots.0.id', $lot->id)->assertJsonMissingPath('lots.0.unit_cost');
+
+        $staff = $this->makeUser('Production Staff');
+        $this->actingAs($staff)->get(route('production.batches.show', $batch->id))->assertOk()->assertDontSee('777')->assertSee('Rotten on arrival');
+        $this->actingAs($staff)->getJson(route('production.batches.raw-lots', $batch->id))->assertOk();
+    }
+
+    public function test_suppliers_and_customers_cannot_issue_sort_or_close_short(): void
+    {
+        $lot = $this->stock(100, '+20 days');
+        $batch = $this->batch($this->prd(), 10);
+        $supplier = $this->makeUser('Supplier');
+        $customerUser = $this->makeUser('Customer', ['customer_id' => $this->customer->id]);
+
+        foreach ([$supplier, $customerUser] as $user) {
+            $this->round($batch, [['stock_batch_id' => $lot->id, 'picked' => 10, 'ripe' => 10]], [], $user)->assertForbidden();
+            $this->getJson(route('production.batches.raw-lots', $batch->id))->assertForbidden();
+            $this->postJson(route('production.batches.raw.close-short', $batch->id), ['reason' => 'abc def'])->assertForbidden();
+        }
+        $this->assertEquals(100, $lot->fresh()->qty_on_hand);
     }
 }

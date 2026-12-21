@@ -182,7 +182,7 @@ class CustomerOrderAccessTest extends SalesOrderTestCase
             'sales_production_order_id' => $prd->id, 'planned_qty' => 100, 'yield_ratio' => 15,
             'raw_qty_planned' => 1487, 'created_by' => $this->admin->id,
         ]);
-        $batch(['batch_no' => 'PB-SECRET1', 'batch_date' => '2026-12-10', 'status' => 'completed', 'actual_finished_qty' => 98, 'raw_qty_issued' => 1487]);
+        $batch(['batch_no' => 'PB-SECRET1', 'batch_date' => '2026-12-10', 'status' => 'completed', 'actual_finished_qty' => 98, 'raw_qty_issued' => 1487, 'raw_qty_picked' => 1487]);
         $batch(['batch_no' => 'PB-SECRET2', 'batch_date' => '2026-12-12', 'status' => 'drying']);
         $batch(['batch_no' => 'PB-SECRET3', 'batch_date' => '2026-12-14', 'status' => 'cancelled']);
 

@@ -12,8 +12,9 @@ class ProductionBatch extends Model
     use HasFactory, LogsModelActivity, HasStatusTransitions;
 
     public const STATUS_LABELS = [
-        'planned'    => ['Planned', 'secondary'],
-        'raw_issued' => ['Raw Issued', 'info'],
+        'planned'     => ['Planned', 'secondary'],
+        'raw_issuing' => ['Raw Issuing', 'info'],
+        'raw_issued'  => ['Raw Issued', 'info'],
         'cutting'    => ['Cutting', 'primary'],
         'drying'     => ['Drying', 'warning'],
         'completed'  => ['Completed', 'success'],
@@ -21,15 +22,17 @@ class ProductionBatch extends Model
     ];
 
     public const TRANSITIONS = [
-        'planned'    => ['raw_issued', 'cancelled'],
-        'raw_issued' => ['cutting', 'cancelled'],
+        'planned'     => ['raw_issuing', 'raw_issued', 'cancelled'],
+        'raw_issuing' => ['raw_issued', 'planned', 'cancelled'],   // back to planned only when the last round is reversed
+        'raw_issued'  => ['cutting', 'raw_issuing', 'cancelled'],   // back to raw_issuing only when a round is reversed
         'cutting'    => ['drying'],
         'drying'     => ['completed'],
     ];
 
     protected $fillable = [
         'batch_no', 'sales_production_order_id', 'batch_date', 'planned_qty', 'yield_ratio',
-        'raw_qty_planned', 'raw_qty_issued', 'actual_finished_qty', 'actual_yield_ratio', 'status',
+        'raw_qty_planned', 'raw_qty_issued', 'raw_qty_picked', 'raw_qty_rejected', 'raw_qty_returned',
+        'raw_override_reason', 'raw_short_reason', 'actual_finished_qty', 'actual_yield_ratio', 'status',
         'finished_stock_batch_id', 'override_reason', 'cancel_reason', 'completed_at',
         'completed_by', 'notes', 'created_by',
     ];
@@ -40,6 +43,9 @@ class ProductionBatch extends Model
         'yield_ratio'         => 'decimal:3',
         'raw_qty_planned'     => 'decimal:3',
         'raw_qty_issued'      => 'decimal:3',
+        'raw_qty_picked'      => 'decimal:3',
+        'raw_qty_rejected'    => 'decimal:3',
+        'raw_qty_returned'    => 'decimal:3',
         'actual_finished_qty' => 'decimal:3',
         'actual_yield_ratio'  => 'decimal:3',
         'completed_at'        => 'datetime',
@@ -67,6 +73,11 @@ class ProductionBatch extends Model
         return $this->hasMany(DryingRun::class);
     }
 
+    public function grading()
+    {
+        return $this->hasOne(BatchGrading::class);
+    }
+
     public function finishedStockBatch()
     {
         return $this->belongsTo(StockBatch::class, 'finished_stock_batch_id')->withTrashed();
@@ -76,7 +87,7 @@ class ProductionBatch extends Model
     public function customerStatus(): string
     {
         return match ($this->status) {
-            'planned', 'raw_issued' => 'Scheduled',
+            'planned', 'raw_issuing', 'raw_issued' => 'Scheduled',
             'cutting', 'drying'     => 'In progress',
             'completed'             => 'Completed',
             default                 => 'Cancelled',

@@ -22,6 +22,8 @@ use App\Http\Controllers\VehicleInspectionController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\CutShapeController;
+use App\Http\Controllers\GradeController;
+use App\Http\Controllers\GradingController;
 use App\Http\Controllers\DryerController;
 use App\Http\Controllers\SalesOrderController;
 use App\Http\Controllers\SalesProductionOrderController;
@@ -160,6 +162,7 @@ Route::middleware(['auth', 'role:Admin'])->group(function () {
         'employees'  => EmployeeController::class,
         'cut-shapes' => CutShapeController::class,
         'dryers'     => DryerController::class,
+        'grades'     => GradeController::class,
     ] as $master => $controller) {
         Route::get ("/master/{$master}",                  [$controller, 'index']       )->name("master.{$master}.index");
         Route::post("/master/{$master}/data",             [$controller, 'getData']     )->name("master.{$master}.data");
@@ -190,9 +193,10 @@ Route::middleware(['auth', 'role:Admin'])->group(function () {
     Route::post('/production/orders/{order}/batches',       [SalesProductionOrderController::class, 'storeBatch'])->name('production.orders.batches.store');
     Route::post('/production/orders/{order}/close',         [SalesProductionOrderController::class, 'close']     )->name('production.orders.close');
     Route::post('/production/orders/{order}/cancel',        [SalesProductionOrderController::class, 'cancel']    )->name('production.orders.cancel');
-    Route::post('/production/batches/{batch}/issue-raw',    [ProductionBatchController::class, 'issueRaw']       )->name('production.batches.issue-raw');
+    Route::post('/production/batches/{batch}/issue-raw/close-short', [ProductionBatchController::class, 'closeShort'])->name('production.batches.raw.close-short');
     Route::post('/production/batches/{batch}/cancel',       [ProductionBatchController::class, 'cancel']         )->name('production.batches.cancel');
     Route::post('/production/batches/{batch}/complete',     [ProductionBatchController::class, 'complete']       )->name('production.batches.complete');
+    Route::post('/production/gradings/{grading}/reopen',    [GradingController::class, 'reopen']                 )->name('production.gradings.reopen');
     Route::post('/production/drying/{run}/abort',           [DryingRunController::class, 'abort']                )->name('production.drying.abort');
 
     // Users
@@ -213,6 +217,8 @@ Route::middleware(['auth', 'role:Admin|Production Staff'])->group(function () {
     Route::get ('/production/batches',          [ProductionBatchController::class, 'index']  )->name('production.batches.index');
     Route::post('/production/batches/data',     [ProductionBatchController::class, 'getData'])->name('production.batches.data');
     Route::get ('/production/batches/{batch}',  [ProductionBatchController::class, 'show']   )->name('production.batches.show');
+    Route::get ('/production/batches/{batch}/raw-lots', [ProductionBatchController::class, 'rawLots'])->name('production.batches.raw-lots');
+    Route::post('/production/batches/{batch}/issue-raw', [ProductionBatchController::class, 'issueRaw'])->name('production.batches.issue-raw');
 
     Route::get ('/production/cutting',                [CuttingLogController::class, 'index']  )->name('production.cutting.index');
     Route::post('/production/cutting/data',           [CuttingLogController::class, 'getData'])->name('production.cutting.data');
@@ -224,6 +230,11 @@ Route::middleware(['auth', 'role:Admin|Production Staff'])->group(function () {
     Route::post('/production/drying/data',            [DryingRunController::class, 'getData'] )->name('production.drying.data');
     Route::post('/production/batches/{batch}/drying', [DryingRunController::class, 'load']     )->name('production.drying.load');
     Route::post('/production/drying/{run}/unload',    [DryingRunController::class, 'unload']  )->name('production.drying.unload');
+
+    Route::get ('/production/gradings',                      [GradingController::class, 'index']   )->name('production.gradings.index');
+    Route::post('/production/gradings/data',                 [GradingController::class, 'getData'] )->name('production.gradings.data');
+    Route::post('/production/batches/{batch}/grading',       [GradingController::class, 'save']    )->name('production.gradings.save');
+    Route::post('/production/batches/{batch}/grading/finalize', [GradingController::class, 'finalize'])->name('production.gradings.finalize');
 
     Route::get ('/production/temperature',            [TemperatureController::class, 'index'] )->name('production.temperature.index');
     Route::post('/production/temperature',            [TemperatureController::class, 'store'] )->name('production.temperature.store');

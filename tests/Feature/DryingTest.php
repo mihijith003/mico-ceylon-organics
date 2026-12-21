@@ -10,8 +10,12 @@ use App\Models\ProductionBatch;
 use App\Models\StockBatch;
 use App\Models\StockTransaction;
 use App\Models\StorageLocation;
+use App\Models\BatchGrading;
 use App\Models\CutShape;
+use App\Models\Grade;
 use App\Services\DryingService;
+use App\Services\GradingService;
+use Database\Seeders\GradeSeeder;
 use App\Services\ProductionOrderService;
 use App\Services\TemperatureService;
 
@@ -44,8 +48,8 @@ class DryingTest extends SalesOrderTestCase
         $location = StorageLocation::firstOrCreate(['location_code' => 'RAW-T'], ['name' => 'Cold', 'type' => 'cold_room']);
         $raw = $this->mango->sourceItem;
         $stock = StockBatch::create(['batch_no' => 'SB-T' . StockBatch::count(), 'item_id' => $raw->id, 'storage_location_id' => $location->id, 'uom_id' => $raw->uom_id, 'qty_on_hand' => 0, 'unit_cost' => 100, 'status' => 'exhausted']);
-        $batch->rawIssues()->create(['stock_batch_id' => $stock->id, 'qty' => $target * 15, 'unit_cost' => 100, 'issued_by' => $this->admin->id]);
-        $batch->update(['status' => 'cutting', 'raw_qty_issued' => $target * 15]);
+        $batch->rawIssues()->create(['stock_batch_id' => $stock->id, 'qty' => $target * 15, 'qty_picked' => $target * 15, 'qty_ripe' => $target * 15, 'unit_cost' => 100, 'issued_by' => $this->admin->id]);
+        $batch->update(['status' => 'cutting', 'raw_qty_issued' => $target * 15, 'raw_qty_picked' => $target * 15]);
         $prd->update(['status' => 'in_progress']);
 
         $shape = CutShape::firstOrCreate(['code' => 'SHP-T1'], ['name' => 'Slice', 'status' => true]);
@@ -57,6 +61,18 @@ class DryingTest extends SalesOrderTestCase
         }
 
         return $batch;
+    }
+
+    /** Grade and finalize a batch's dried fruit, e.g. grade($batch, ['GRD-A' => 5, 'GRD-B' => 3]). */
+    private function grade(ProductionBatch $batch, array $kgByCode): BatchGrading
+    {
+        $this->seed(GradeSeeder::class);
+        $lines = [];
+        foreach ($kgByCode as $code => $kg) {
+            $lines[] = ['grade_id' => Grade::where('code', $code)->value('id'), 'qty' => $kg];
+        }
+
+        return app(GradingService::class)->finalize($batch, ['lines' => $lines, 'graded_by_employee_id' => $this->emp->id, 'unaccounted_reason' => 'test'], $this->admin);
     }
 
     private function load(ProductionBatch $batch, Dryer $dryer, float $qty, array $extra = [])
@@ -308,27 +324,32 @@ class DryingTest extends SalesOrderTestCase
     {
         $this->mango->update(['shelf_life_days' => 365]);
         $batch = $this->readyBatch(9, 10);
+        $this->grade($batch, ['GRD-A' => 5, 'GRD-B' => 3, 'GRD-R' => 1]);
         $this->actingAs($this->admin);
 
-        $this->postJson(route('production.batches.complete', $batch->id), ['actual_finished_qty' => 8, 'storage_location_id' => $this->fgLocation->id])->assertOk();
+        $this->postJson(route('production.batches.complete', $batch->id), ['storage_location_id' => $this->fgLocation->id])->assertOk();
 
         $batch->refresh();
         $this->assertSame('completed', $batch->status);
-        $this->assertEquals(8, $batch->actual_finished_qty);
+        $this->assertEquals(8, $batch->actual_finished_qty);   // 5 A + 3 B; the 1 kg reject is waste
         $this->assertEquals(18.75, $batch->actual_yield_ratio); // 150 kg raw / 8 kg
         $this->assertNotNull($batch->completed_at);
 
-        $stock = $batch->finishedStockBatch;
-        $this->assertMatchesRegularExpression('/^BAT-\d+$/', $stock->batch_no);
-        $this->assertSame($this->mango->id, $stock->item_id);
-        $this->assertEquals(8, $stock->qty_on_hand);
-        $this->assertEquals(1875, $stock->unit_cost);     // Rs. 15,000 raw / 8 kg
-        $this->assertSame(today()->addDays(365)->format('Y-m-d'), $stock->expiry_date->format('Y-m-d'));
-        $this->assertSame($this->fgLocation->id, $stock->storage_location_id);
+        $this->assertNull($batch->finished_stock_batch_id);
+        $stocks = StockBatch::where('item_id', $this->mango->id)->orderBy('grade_id')->get();
+        $this->assertCount(2, $stocks, 'one stock batch per saleable grade, none for the reject');
+        foreach ($stocks as $stock) {
+            $this->assertMatchesRegularExpression('/^BAT-\d+$/', $stock->batch_no);
+            $this->assertEquals(1875, $stock->unit_cost);     // Rs. 15,000 raw / 8 sellable kg, same for every grade
+            $this->assertSame(today()->addDays(365)->format('Y-m-d'), $stock->expiry_date->format('Y-m-d'));
+            $this->assertSame($this->fgLocation->id, $stock->storage_location_id);
+        }
+        $this->assertEquals([5, 3], $stocks->pluck('qty_on_hand')->map(fn ($q) => (float) $q)->all());
 
-        $tx = StockTransaction::where('reference_type', 'PRODUCTION_BATCH')->where('transaction_type', 'PRODUCTION_IN')->firstOrFail();
-        $this->assertEquals(8, $tx->qty_in);
-        $this->assertEquals(8, $tx->balance_qty_after);
+        $this->assertSame(2, StockTransaction::where('reference_type', 'PRODUCTION_BATCH')->where('transaction_type', 'PRODUCTION_IN')->count());
+        $tx = StockTransaction::where('transaction_type', 'PRODUCTION_IN')->where('stock_batch_id', $stocks[0]->id)->firstOrFail();
+        $this->assertEquals(5, $tx->qty_in);
+        $this->assertEquals(5, $tx->balance_qty_after);
         $this->assertSame($batch->batch_no, $tx->reference_number);
 
         $prd = $batch->productionOrder->fresh();
@@ -340,21 +361,22 @@ class DryingTest extends SalesOrderTestCase
     public function test_reaching_the_target_completes_the_production_order_and_the_sales_order(): void
     {
         $batch = $this->readyBatch(10, 10);
+        $this->grade($batch, ['GRD-A' => 10]);
         $this->actingAs($this->admin);
 
-        $this->postJson(route('production.batches.complete', $batch->id), ['actual_finished_qty' => 10, 'storage_location_id' => $this->fgLocation->id])->assertOk();
+        $this->postJson(route('production.batches.complete', $batch->id), ['storage_location_id' => $this->fgLocation->id])->assertOk();
 
         $prd = $batch->productionOrder->fresh();
         $this->assertSame('completed', $prd->status);
         $this->assertSame('completed', $prd->salesOrder->fresh()->status);
-        $this->assertNull($batch->fresh()->finishedStockBatch->expiry_date);
+        $this->assertNull(StockBatch::where('item_id', $this->mango->id)->firstOrFail()->expiry_date);
     }
 
     public function test_completion_is_blocked_while_a_dryer_is_running_a_cut_is_open_or_nothing_was_dried(): void
     {
         $this->actingAs($this->admin);
         $url = fn ($b) => route('production.batches.complete', $b->id);
-        $body = ['actual_finished_qty' => 5, 'storage_location_id' => $this->fgLocation->id];
+        $body = ['storage_location_id' => $this->fgLocation->id];
 
         $running = $this->batch(10);
         $this->startRun($running, $this->dryer2, 10);
@@ -371,30 +393,31 @@ class DryingTest extends SalesOrderTestCase
         $this->assertSame(0, StockTransaction::where('transaction_type', 'PRODUCTION_IN')->count());
     }
 
-    public function test_the_finished_location_must_be_an_active_finished_goods_location_and_quantity_above_zero(): void
+    public function test_the_finished_location_must_be_an_active_finished_goods_location(): void
     {
         $batch = $this->readyBatch(9, 10);
+        $this->grade($batch, ['GRD-A' => 5, 'GRD-B' => 3]);
         $cold = StorageLocation::create(['location_code' => 'CR-T1', 'name' => 'Cold', 'type' => 'cold_room']);
         $this->actingAs($this->admin);
         $url = route('production.batches.complete', $batch->id);
 
-        $this->postJson($url, ['actual_finished_qty' => 8, 'storage_location_id' => $cold->id])->assertStatus(422);
+        $this->postJson($url, ['storage_location_id' => $cold->id])->assertStatus(422);
         $this->fgLocation->update(['status' => false]);
-        $this->postJson($url, ['actual_finished_qty' => 8, 'storage_location_id' => $this->fgLocation->id])->assertStatus(422);
+        $this->postJson($url, ['storage_location_id' => $this->fgLocation->id])->assertStatus(422);
         $this->fgLocation->update(['status' => true]);
-        $this->postJson($url, ['actual_finished_qty' => 0, 'storage_location_id' => $this->fgLocation->id])->assertStatus(422);
         $this->assertSame('drying', $batch->fresh()->status);
 
-        $this->postJson($url, ['actual_finished_qty' => 8, 'storage_location_id' => $this->fgLocation->id])->assertOk();
-        $this->postJson($url, ['actual_finished_qty' => 8, 'storage_location_id' => $this->fgLocation->id])->assertStatus(422);
-        $this->assertSame(1, StockBatch::where('item_id', $this->mango->id)->count());
+        $this->postJson($url, ['storage_location_id' => $this->fgLocation->id])->assertOk();
+        $this->postJson($url, ['storage_location_id' => $this->fgLocation->id])->assertStatus(422);
+        $this->assertSame(2, StockBatch::where('item_id', $this->mango->id)->count());
     }
 
     public function test_the_cap_uses_actual_output_once_a_batch_is_completed(): void
     {
         $batch = $this->readyBatch(9, 10);
+        $this->grade($batch, ['GRD-A' => 8]);
         $this->actingAs($this->admin);
-        $this->postJson(route('production.batches.complete', $batch->id), ['actual_finished_qty' => 8, 'storage_location_id' => $this->fgLocation->id])->assertOk();
+        $this->postJson(route('production.batches.complete', $batch->id), ['storage_location_id' => $this->fgLocation->id])->assertOk();
 
         $svc = app(ProductionOrderService::class);
         $prd = $batch->productionOrder->fresh();
@@ -407,8 +430,9 @@ class DryingTest extends SalesOrderTestCase
     public function test_pages_render_and_staff_never_see_costs(): void
     {
         $batch = $this->readyBatch(9, 10);
+        $this->grade($batch, ['GRD-A' => 8]);
         $this->actingAs($this->admin);
-        $this->postJson(route('production.batches.complete', $batch->id), ['actual_finished_qty' => 8, 'storage_location_id' => $this->fgLocation->id])->assertOk();
+        $this->postJson(route('production.batches.complete', $batch->id), ['storage_location_id' => $this->fgLocation->id])->assertOk();
         $running = $this->batch(10);
         $this->startRun($running, $this->dryer2, 5);
 
@@ -428,7 +452,7 @@ class DryingTest extends SalesOrderTestCase
     {
         $batch = $this->readyBatch(9, 10);
         $run = DryingRun::first();
-        $body = ['actual_finished_qty' => 8, 'storage_location_id' => $this->fgLocation->id];
+        $body = ['storage_location_id' => $this->fgLocation->id];
 
         $this->actingAs($this->makeUser('Production Staff'));
         $this->postJson(route('production.batches.complete', $batch->id), $body)->assertForbidden();

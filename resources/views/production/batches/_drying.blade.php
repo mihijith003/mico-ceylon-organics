@@ -55,29 +55,3 @@
         @endif
     </div>
 </div>
-
-{{-- Completion --}}
-<div class="card shadow-sm border-0 mb-3">
-    <div class="card-header py-2 bg-transparent border-bottom d-flex justify-content-between align-items-center">
-        <h6 class="mb-0 font-weight-bold">4. Completion</h6>
-        @if($isAdmin && $batch->status === 'drying' && $completion['blocker'] === null)
-            <button class="btn btn-success btn-sm" id="btnComplete"><i class="fas fa-flag-checkered mr-1"></i> Complete Batch</button>
-        @endif
-    </div>
-    <div class="card-body small">
-        @if($batch->status === 'completed')
-            <div>Finished <strong>{{ number_format((float) $batch->actual_finished_qty, 3) }} kg</strong> on {{ $batch->completed_at?->format('Y-m-d H:i') }}
-                into stock batch <strong>{{ $batch->finishedStockBatch->batch_no ?? '—' }}</strong>.</div>
-            <div class="text-muted">Actual yield {{ rtrim(rtrim(number_format((float) $batch->actual_yield_ratio, 3), '0'), '.') }} kg raw per kg finished (planned {{ rtrim(rtrim(number_format((float) $batch->yield_ratio, 3), '0'), '.') }}).</div>
-            @if($showCost)<div class="mt-1">Raw cost Rs. {{ number_format($completion['raw_cost'], 2) }} · unit cost Rs. {{ number_format((float) ($batch->finishedStockBatch->unit_cost ?? 0), 2) }} per kg</div>@endif
-        @elseif($batch->status === 'drying')
-            @if($completion['blocker'])<span class="text-muted"><i class="fas fa-info-circle mr-1"></i>{{ $completion['blocker'] }}</span>
-            @elseif($isAdmin)<span class="text-success"><i class="fas fa-check-circle mr-1"></i>Ready. {{ number_format($completion['suggested'], 3) }} kg came out of the dryers.</span>
-            @else<span class="text-success"><i class="fas fa-check-circle mr-1"></i>Ready for the admin to complete.</span>@endif
-        @elseif($batch->status === 'cancelled')
-            <span class="text-muted">Cancelled.</span>
-        @else
-            <span class="text-muted">Available once fruit has been dried.</span>
-        @endif
-    </div>
-</div>

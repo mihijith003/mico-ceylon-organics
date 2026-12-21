@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\IssueRawRoundRequest;
 use App\Http\Requests\ProductionReasonRequest;
 use App\Models\CutShape;
 use App\Models\Employee;
@@ -11,7 +12,9 @@ use App\Models\Dryer;
 use App\Models\StorageLocation;
 use App\Services\BatchCompletionService;
 use App\Services\CuttingService;
+use App\Models\Grade;
 use App\Services\DryingService;
+use App\Services\GradingService;
 use App\Services\TemperatureService;
 use App\Services\RawIssueService;
 use Illuminate\Http\Request;
@@ -19,11 +22,11 @@ use Spatie\Activitylog\Models\Activity;
 
 class ProductionBatchController extends Controller
 {
-    public function __construct(private RawIssueService $raw, private CuttingService $cuttingService, private DryingService $drying, private BatchCompletionService $completion)
+    public function __construct(private RawIssueService $raw, private CuttingService $cuttingService, private DryingService $drying, private BatchCompletionService $completion, private GradingService $gradingService)
     {
         $this->middleware(['auth', 'role:Admin|Production Staff']);
-        // Issuing and cancelling touch stock: Admin only.
-        $this->middleware('role:Admin')->only(['issueRaw', 'cancel', 'complete']);
+        // Sorting and issuing a round is floor work (Admin and Production Staff). Closing short, cancelling and completing are Admin only.
+        $this->middleware('role:Admin')->only(['closeShort', 'cancel', 'complete']);
     }
 
     public function index()
@@ -31,7 +34,7 @@ class ProductionBatchController extends Controller
         $count = fn (array $s) => ProductionBatch::whereIn('status', $s)->count();
         $stats = [
             'planned' => $count(['planned']),
-            'floor'   => $count(['raw_issued', 'cutting']),
+            'floor'   => $count(['raw_issuing', 'raw_issued', 'cutting']),
             'drying'  => $count(['drying']),
             'done'    => $count(['completed']),
         ];
@@ -111,21 +114,70 @@ class ProductionBatchController extends Controller
             'locations' => $blocker === null ? StorageLocation::where('status', true)->where('type', 'finished_goods')->orderBy('name')->get(['id', 'name']) : collect(),
             'raw_cost'  => round((float) $batch->rawIssues->sum(fn ($i) => (float) $i->qty * (float) $i->unit_cost), 2),
         ];
+        $grading = $batch->grading()->with(['lines.grade', 'lines.stockBatch', 'gradedBy'])->first();
+        $gradingBlocker = $batch->status === 'drying' ? $this->gradingService->blocker($batch) : null;
+        $canGrade = $batch->status === 'drying' && $gradingBlocker === null && (! $grading || ! $grading->isFinalized());
+        $gradingData = [
+            'grading'   => $grading,
+            'blocker'   => $gradingBlocker,
+            'can_edit'  => $canGrade,
+            'finalized' => (bool) $grading?->isFinalized(),
+            'grades'    => Grade::where('status', true)->orderBy('sort_order')->orderBy('code')->get(),
+            'employees' => $canGrade ? Employee::where('status', true)->orderBy('name')->get(['id', 'name']) : collect(),
+            'my_employee' => Employee::where('user_id', $request->user()->id)->value('id'),
+            'figures'   => $this->gradingService->figures($batch, $grading),
+        ];
         if ($drying['can'] || $batch->dryingRuns->isNotEmpty()) {
             $cutting['employees'] = $cutting['employees']->isNotEmpty() ? $cutting['employees'] : Employee::where('status', true)->orderBy('name')->get(['id', 'name', 'designation']);
         }
 
-        $preview = $batch->status === 'planned' ? $this->raw->preview($batch) : null;
         $showCost = $request->user()->hasRole('Admin');
+        $batch->load(['rawIssues' => fn ($q) => $q->orderBy('issue_round')->orderBy('id'), 'rawIssues.sorter']);
+        $canIssue = in_array($batch->status, ['planned', 'raw_issuing'], true) && in_array($batch->productionOrder->status, ['planned', 'in_progress'], true);
+        $rawProgress = $this->raw->progress($batch);
+        $raw = [
+            'progress'   => $rawProgress,
+            'can_issue'  => $canIssue,
+            'employees'  => $canIssue ? Employee::where('status', true)->orderBy('name')->get(['id', 'name']) : collect(),
+            'my_employee' => Employee::where('user_id', $request->user()->id)->value('id'),
+            'reasons'    => config('production.waste_reasons', []),
+            'rounds'     => $batch->rawIssues->groupBy('issue_round'),
+            'can_close_short' => $showCost && $batch->status === 'raw_issuing' && $rawProgress['ripe'] > 0,
+            'recorded'   => $batch->rawIssues->contains(fn ($r) => $r->isSortingRecorded()),
+        ];
         $activities = Activity::where('subject_type', ProductionBatch::class)->where('subject_id', $batch->id)
             ->with('causer')->latest()->limit(10)->get();
 
-        return view('production.batches.show', compact('batch', 'preview', 'showCost', 'activities', 'cutting', 'drying', 'completion'));
+        return view('production.batches.show', compact('batch', 'raw', 'showCost', 'activities', 'cutting', 'drying', 'completion', 'gradingData'));
     }
 
-    public function issueRaw(Request $request, ProductionBatch $batch)
+    /** Lots a round can take from (oldest expiry first) and where the batch stands, fresh for the issue dialog. */
+    public function rawLots(ProductionBatch $batch)
     {
-        return $this->respondToAction(fn () => $this->raw->issue($batch, $request->user()), 'Raw fruit issued.');
+        $batch->load('productionOrder');
+
+        return response()->json(['lots' => $this->raw->lots($batch), 'progress' => $this->raw->progress($batch)]);
+    }
+
+    public function issueRaw(IssueRawRoundRequest $request, ProductionBatch $batch)
+    {
+        try {
+            $result = $this->raw->issueRound($batch, $request->validated(), $request->user());
+        } catch (\RuntimeException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        $message = "Round {$result['round']} recorded.";
+        if ($result['fefo']) {
+            $message .= ' Note: not the oldest stock first (' . implode('; ', $result['fefo']) . ').';
+        }
+
+        return response()->json(['success' => true, 'message' => $message, 'warnings' => $result['fefo']]);
+    }
+
+    public function closeShort(ProductionReasonRequest $request, ProductionBatch $batch)
+    {
+        return $this->respondToAction(fn () => $this->raw->closeShort($batch, $request->validated('reason'), $request->user()), 'Raw issue closed short.');
     }
 
     public function complete(CompleteBatchRequest $request, ProductionBatch $batch)
