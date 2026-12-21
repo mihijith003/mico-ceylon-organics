@@ -164,7 +164,7 @@ Route::middleware(['auth', 'role:Admin'])->group(function () {
     Route::get    ('/vehicle-inspections/{id}/edit',[VehicleInspectionController::class, 'edit']  )->name('vehicle-inspections.edit');
     Route::put    ('/vehicle-inspections/{id}',    [VehicleInspectionController::class, 'update'] )->name('vehicle-inspections.update');
     Route::delete ('/vehicle-inspections/{id}',    [VehicleInspectionController::class, 'destroy'])->name('vehicle-inspections.destroy');
-
+    Route::get    ('/vehicle-inspections/{id}/print', [VehicleInspectionController::class, 'printPdf'])->name('vehicle-inspections.print');
     // Production masters
     foreach ([
         'employees'  => EmployeeController::class,
