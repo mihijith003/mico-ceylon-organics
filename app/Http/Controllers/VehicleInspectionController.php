@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Barryvdh\DomPDF\Facade\Pdf;
 use App\Http\Requests\StoreVehicleInspectionRequest;
 use App\Http\Requests\UpdateVehicleInspectionRequest;
 use App\Models\Grn;
@@ -83,9 +84,10 @@ class VehicleInspectionController extends Controller
 
             $canDelete = ! ($vi->grn && $vi->grn->status === 'completed');
 
-            $actions = '<div class="btn-group btn-group-sm">'
+                        $actions = '<div class="btn-group btn-group-sm">'
                 . '<a href="' . route('vehicle-inspections.show', $vi->id) . '" class="btn btn-outline-info btn-sm" title="View"><i class="fas fa-eye"></i></a>'
-                . '<a href="' . route('vehicle-inspections.edit', $vi->id) . '" class="btn btn-outline-primary btn-sm" title="Edit"><i class="fas fa-edit"></i></a>';
+                . '<a href="' . route('vehicle-inspections.edit', $vi->id) . '" class="btn btn-outline-primary btn-sm" title="Edit"><i class="fas fa-edit"></i></a>'
+                . '<a href="' . route('vehicle-inspections.print', $vi->id) . '" target="_blank" class="btn btn-outline-secondary btn-sm" title="Print"><i class="fas fa-print"></i></a>';
             if ($canDelete) {
                 $actions .= '<button class="btn btn-outline-danger btn-sm btn-delete-vi" data-id="' . $vi->id . '" data-number="' . e($vi->inspection_number) . '" title="Delete"><i class="fas fa-trash"></i></button>';
             }
@@ -178,6 +180,26 @@ class VehicleInspectionController extends Controller
         return view('vehicle_inspections.show', compact('vi', 'activities'));
     }
 
+        public function printPdf($id)
+    {
+        $vi = VehicleInspection::with([
+            'supplier', 'purchaseOrder', 'grn', 'inspector',
+            'results.checklistItem',
+        ])->findOrFail($id);
+
+        $results = $vi->results
+            ->sortBy(fn ($r) => $r->checklistItem->sort_order ?? 0)
+            ->values();
+
+        $pdf = Pdf::loadView('vehicle_inspections.print', [
+            'vi'        => $vi,
+            'results'   => $results,
+            'printedAt' => now()->format('d M Y, h:i A'),
+            'printedBy' => auth()->user()->name,
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->stream($vi->inspection_number . '.pdf');
+    }
     public function edit($id)
     {
         $vi = VehicleInspection::with('results')->findOrFail($id);
