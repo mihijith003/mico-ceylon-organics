@@ -15,7 +15,7 @@ use RuntimeException;
 /** Production orders (one per approved sales-order line) and their batches. Every change runs in a transaction on locked rows. */
 class ProductionOrderService
 {
-    public const OPEN_BATCH = ['planned', 'raw_issued', 'cutting', 'drying'];
+    public const OPEN_BATCH = ['planned', 'raw_issuing', 'raw_issued', 'cutting', 'drying'];
     private const EPS = 0.0005;
 
     public function create(SalesOrderItem $line, array $data, User $by): SalesProductionOrder
@@ -165,7 +165,7 @@ class ProductionOrderService
             if (! $prd->canTransitionTo('cancelled')) {
                 throw new RuntimeException("{$prd->prd_number} is {$prd->status} and cannot be cancelled.");
             }
-            if ($prd->batches()->whereIn('status', ['raw_issued', 'cutting', 'drying', 'completed'])->exists()) {
+            if ($prd->batches()->whereIn('status', ['raw_issuing', 'raw_issued', 'cutting', 'drying', 'completed'])->exists()) {
                 throw new RuntimeException('Raw fruit has already been issued for this order. Cancel those batches first, or close the order short.');
             }
 

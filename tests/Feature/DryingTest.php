@@ -48,8 +48,8 @@ class DryingTest extends SalesOrderTestCase
         $location = StorageLocation::firstOrCreate(['location_code' => 'RAW-T'], ['name' => 'Cold', 'type' => 'cold_room']);
         $raw = $this->mango->sourceItem;
         $stock = StockBatch::create(['batch_no' => 'SB-T' . StockBatch::count(), 'item_id' => $raw->id, 'storage_location_id' => $location->id, 'uom_id' => $raw->uom_id, 'qty_on_hand' => 0, 'unit_cost' => 100, 'status' => 'exhausted']);
-        $batch->rawIssues()->create(['stock_batch_id' => $stock->id, 'qty' => $target * 15, 'unit_cost' => 100, 'issued_by' => $this->admin->id]);
-        $batch->update(['status' => 'cutting', 'raw_qty_issued' => $target * 15]);
+        $batch->rawIssues()->create(['stock_batch_id' => $stock->id, 'qty' => $target * 15, 'qty_picked' => $target * 15, 'qty_ripe' => $target * 15, 'unit_cost' => 100, 'issued_by' => $this->admin->id]);
+        $batch->update(['status' => 'cutting', 'raw_qty_issued' => $target * 15, 'raw_qty_picked' => $target * 15]);
         $prd->update(['status' => 'in_progress']);
 
         $shape = CutShape::firstOrCreate(['code' => 'SHP-T1'], ['name' => 'Slice', 'status' => true]);

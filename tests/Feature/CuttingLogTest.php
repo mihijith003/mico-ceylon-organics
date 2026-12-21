@@ -32,7 +32,7 @@ class CuttingLogTest extends SalesOrderTestCase
         $service = app(ProductionOrderService::class);
         $prd = $service->create($order->items->first(), [], $this->admin);
         $batch = $service->addBatch($prd, ['planned_qty' => 10, 'batch_date' => today()->format('Y-m-d')], $this->admin);
-        $batch->update(['status' => $status, 'raw_qty_issued' => 150]);
+        $batch->update(['status' => $status, 'raw_qty_issued' => 150, 'raw_qty_picked' => 150]);
 
         return $batch;
     }

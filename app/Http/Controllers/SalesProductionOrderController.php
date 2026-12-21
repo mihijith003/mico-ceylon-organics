@@ -91,7 +91,7 @@ class SalesProductionOrderController extends Controller
 
     public function show(SalesProductionOrder $order)
     {
-        $order->load(['salesOrder.customer', 'item.uom', 'rawItem', 'batches' => fn ($q) => $q->orderBy('id')]);
+        $order->load(['salesOrder.customer', 'item.uom', 'rawItem', 'batches' => fn ($q) => $q->orderBy('id'), 'batches.rawIssues']);
 
         $committed = $this->orders->committed($order);
         $remaining = max(0, round((float) $order->qty_target - $committed, 3));

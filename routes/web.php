@@ -193,7 +193,7 @@ Route::middleware(['auth', 'role:Admin'])->group(function () {
     Route::post('/production/orders/{order}/batches',       [SalesProductionOrderController::class, 'storeBatch'])->name('production.orders.batches.store');
     Route::post('/production/orders/{order}/close',         [SalesProductionOrderController::class, 'close']     )->name('production.orders.close');
     Route::post('/production/orders/{order}/cancel',        [SalesProductionOrderController::class, 'cancel']    )->name('production.orders.cancel');
-    Route::post('/production/batches/{batch}/issue-raw',    [ProductionBatchController::class, 'issueRaw']       )->name('production.batches.issue-raw');
+    Route::post('/production/batches/{batch}/issue-raw/close-short', [ProductionBatchController::class, 'closeShort'])->name('production.batches.raw.close-short');
     Route::post('/production/batches/{batch}/cancel',       [ProductionBatchController::class, 'cancel']         )->name('production.batches.cancel');
     Route::post('/production/batches/{batch}/complete',     [ProductionBatchController::class, 'complete']       )->name('production.batches.complete');
     Route::post('/production/gradings/{grading}/reopen',    [GradingController::class, 'reopen']                 )->name('production.gradings.reopen');
@@ -217,6 +217,8 @@ Route::middleware(['auth', 'role:Admin|Production Staff'])->group(function () {
     Route::get ('/production/batches',          [ProductionBatchController::class, 'index']  )->name('production.batches.index');
     Route::post('/production/batches/data',     [ProductionBatchController::class, 'getData'])->name('production.batches.data');
     Route::get ('/production/batches/{batch}',  [ProductionBatchController::class, 'show']   )->name('production.batches.show');
+    Route::get ('/production/batches/{batch}/raw-lots', [ProductionBatchController::class, 'rawLots'])->name('production.batches.raw-lots');
+    Route::post('/production/batches/{batch}/issue-raw', [ProductionBatchController::class, 'issueRaw'])->name('production.batches.issue-raw');
 
     Route::get ('/production/cutting',                [CuttingLogController::class, 'index']  )->name('production.cutting.index');
     Route::post('/production/cutting/data',           [CuttingLogController::class, 'getData'])->name('production.cutting.data');

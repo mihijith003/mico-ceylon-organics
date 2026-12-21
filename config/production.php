@@ -7,4 +7,16 @@ return [
      | (then run `php artisan config:clear`).
      */
     'grading_tolerance_percent' => (float) env('GRADING_TOLERANCE_PERCENT', 2),
+
+    /*
+     | Why fruit was written off while sorting raw fruit (rotten or damaged quantities). One is chosen for every lot
+     | that has waste. "Other" needs a note. Order is the order shown.
+     */
+    'waste_reasons' => [
+        'Rotten on arrival',
+        'Spoiled in storage',
+        'Damaged in transport',
+        'Pest damage',
+        'Other',
+    ],
 ];

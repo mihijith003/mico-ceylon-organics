@@ -8,7 +8,7 @@
     $target = (float) $order->qty_target;
     $done   = (float) $order->qty_completed;
     $pct    = $target > 0 ? (int) min(100, floor($done / $target * 100)) : 0;
-    $open   = $order->batches->whereIn('status', ['planned', 'raw_issued', 'cutting', 'drying'])->count();
+    $open   = $order->batches->whereIn('status', ['planned', 'raw_issuing', 'raw_issued', 'cutting', 'drying'])->count();
     $rawShort = max(0, (float) $order->raw_qty_required - $issued - $rawAvailable);
 @endphp
 
@@ -62,7 +62,7 @@
                 <div class="table-responsive">
                     <table class="table table-sm table-hover mb-0" style="font-size:.85rem;">
                         <thead class="thead-light">
-                            <tr><th>Batch</th><th>Date</th><th class="text-right">Planned (kg)</th><th class="text-right">Raw issued (kg)</th><th class="text-right">Actual (kg)</th><th>Status</th><th></th></tr>
+                            <tr><th>Batch</th><th>Date</th><th class="text-right">Planned (kg)</th><th class="text-right">Ripe accepted (kg)</th><th>Sorting</th><th class="text-right">Actual (kg)</th><th>Status</th><th></th></tr>
                         </thead>
                         <tbody>
                             @forelse($order->batches as $b)
@@ -72,12 +72,19 @@
                                     <td>{{ $b->batch_date->format('Y-m-d') }}</td>
                                     <td class="text-right">{{ number_format((float) $b->planned_qty, 3) }}</td>
                                     <td class="text-right">{{ number_format((float) $b->raw_qty_issued, 3) }}</td>
+                                    <td class="small">
+                                        @if((float) $b->raw_qty_picked > 0 && $b->rawIssues->contains(fn ($r) => $r->isSortingRecorded()))
+                                            ripe {{ number_format((float) $b->raw_qty_issued / (float) $b->raw_qty_picked * 100, 1) }}%
+                                            · unripe back {{ number_format((float) $b->raw_qty_returned, 3) }}
+                                            · rotten/damaged {{ number_format((float) $b->raw_qty_rejected, 3) }}
+                                        @elseif((float) $b->raw_qty_picked > 0)<span class="text-muted">No sorting recorded</span>@else<span class="text-muted">—</span>@endif
+                                    </td>
                                     <td class="text-right">{{ $b->actual_finished_qty === null ? '—' : number_format((float) $b->actual_finished_qty, 3) }}</td>
                                     <td>{!! $b->status_badge !!}</td>
                                     <td class="text-right"><a href="{{ route('production.batches.show', $b->id) }}" class="btn btn-outline-info btn-sm py-0"><i class="fas fa-eye"></i></a></td>
                                 </tr>
                             @empty
-                                <tr><td colspan="7" class="text-center text-muted py-3">No batches yet. Use "Add Batch" to plan the first one.</td></tr>
+                                <tr><td colspan="8" class="text-center text-muted py-3">No batches yet. Use "Add Batch" to plan the first one.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
