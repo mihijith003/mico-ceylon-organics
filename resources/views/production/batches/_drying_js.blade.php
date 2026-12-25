@@ -36,6 +36,29 @@
             }
         });
     }
+    $('.btn-temp').on('click', function () {
+    var dryer = $(this).data('dryer-id');
+    Swal.fire({
+        title: 'Temperature: ' + esc($(this).data('code')), showCancelButton: true, confirmButtonText: 'Save reading',
+        html: '<div class="text-left small">' +
+            '<label>Temperature (°C)</label><input id="tTemp" type="number" step="0.1" class="swal2-input mx-0 w-100">' +
+            '<label>Recorded by</label><select id="tEmp" class="swal2-select w-100 mx-0">' + empOpts() + '</select>' +
+            '<label>Note (optional)</label><input id="tNote" type="text" maxlength="500" class="swal2-input mx-0 w-100"></div>',
+        preConfirm: function () {
+            var t = parseFloat($('#tTemp').val()), e = $('#tEmp').val();
+            if (isNaN(t) || !e) { Swal.showValidationMessage('Enter the temperature and who recorded it.'); return false; }
+            return { dryer_id: dryer, temperature_c: t, recorded_by_employee_id: e, notes: $('#tNote').val() };
+        }
+    }).then(function (r) { if (r.isConfirmed) sendTo(@json(route('production.temperature.store')), 'POST', r.value); });
+});
+
+var tempOpened = Date.now();
+setInterval(function () {
+    $('.btn-temp').each(function () {
+        var mins = Number($(this).data('minutes')) + (Date.now() - tempOpened) / 60000;
+        if (mins >= {{ \App\Services\TemperatureService::OVERDUE_MINUTES }}) $(this).removeClass('btn-outline-danger').addClass('btn-danger');
+    });
+}, 30000);
 
     $('.btn-unload').on('click', function () {
         var id = $(this).data('id'), qty = parseFloat($(this).data('qty'));

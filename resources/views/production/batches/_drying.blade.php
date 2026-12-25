@@ -2,6 +2,9 @@
 <div class="card shadow-sm border-0 mb-3">
     <div class="card-header py-2 bg-transparent border-bottom d-flex justify-content-between align-items-center">
         <h6 class="mb-0 font-weight-bold">3. Drying</h6>
+        @if($batch->dryingRuns->isNotEmpty())
+    <a href="{{ route('production.drying.print', $batch) }}" target="_blank" class="btn btn-outline-secondary btn-sm ml-auto mr-2"><i class="fas fa-print mr-1"></i> Print Report</a>
+@endif
         @if($drying['can'] && $drying['to_load'] > 0.0005)
             <button class="btn btn-warning btn-sm" id="btnLoadDryer"><i class="fas fa-fire mr-1"></i> Load Dryer</button>
         @endif
@@ -40,6 +43,7 @@
                                 <td class="text-right text-nowrap">
                                     @if($r->status === 'running')
                                         <button class="btn btn-success btn-sm py-0 btn-unload" data-id="{{ $r->id }}" data-qty="{{ (float) $r->loaded_qty }}" data-dryer="{{ $r->dryer->dryer_code ?? '' }}"><i class="fas fa-box-open mr-1"></i> Unload</button>
+                                        <button type="button" class="btn {{ ($st['overdue'] ?? false) ? 'btn-danger' : 'btn-outline-danger' }} btn-sm py-0 btn-temp" data-dryer-id="{{ $r->dryer_id }}" data-code="{{ $r->dryer->dryer_code ?? '' }}" data-minutes="{{ $st['minutes'] ?? 0 }}" title="Record temperature" aria-label="Record temperature"><i class="fas fa-thermometer-half"></i></button>
                                         @if($isAdmin)<button class="btn btn-outline-danger btn-sm py-0 btn-abort-run" data-id="{{ $r->id }}" title="Abort run"><i class="fas fa-ban"></i></button>@endif
                                     @endif
                                 </td>

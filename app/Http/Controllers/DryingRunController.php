@@ -1,7 +1,7 @@
 <?php
 
 namespace App\Http\Controllers;
-
+use Barryvdh\DomPDF\Facade\Pdf;
 use App\Http\Requests\LoadDryerRequest;
 use App\Http\Requests\ProductionReasonRequest;
 use App\Http\Requests\UnloadDryerRequest;
@@ -22,6 +22,15 @@ class DryingRunController extends Controller
         $this->middleware('role:Admin')->only('abort');
     }
 
+    public function printReport(ProductionBatch $batch)
+{
+    $batch->load('productionOrder.item');
+    $runs = $batch->dryingRuns()->where('status', '!=', 'aborted')->orderBy('id')
+        ->with(['dryer', 'loadedBy', 'temperatureLogs' => fn ($q) => $q->orderBy('recorded_at'), 'temperatureLogs.employee'])->get();
+
+    return Pdf::loadView('production.batches.dryer_report', compact('batch', 'runs'))
+        ->setPaper('a4', 'portrait')->stream('dryer-report-' . $batch->batch_no . '.pdf');
+}
     public function index()
     {
         $dryers = Dryer::where('is_active', true)->orderBy('dryer_code')

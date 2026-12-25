@@ -228,6 +228,7 @@ Route::middleware(['auth', 'role:Admin|Production Staff'])->group(function () {
 
     Route::get ('/production/drying',                 [DryingRunController::class, 'index']   )->name('production.drying.index');
     Route::post('/production/drying/data',            [DryingRunController::class, 'getData'] )->name('production.drying.data');
+    Route::get('/production/batches/{batch}/drying/print', [DryingRunController::class, 'printReport'])->name('production.drying.print');
     Route::post('/production/batches/{batch}/drying', [DryingRunController::class, 'load']     )->name('production.drying.load');
     Route::post('/production/drying/{run}/unload',    [DryingRunController::class, 'unload']  )->name('production.drying.unload');
 
